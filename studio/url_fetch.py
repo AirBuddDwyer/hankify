@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -72,8 +73,13 @@ def probe(url, timeout=90):
     dur = info.get("duration")
     if dur and dur > MAX_SECONDS:
         raise FetchError(f"that's {int(dur // 60)} minutes long; the limit is {MAX_SECONDS // 60}")
+    webpage = info.get("webpage_url")
+    try:
+        safe_url = check_url(webpage) if webpage else url
+    except FetchError:
+        safe_url = url
     return {"title": info.get("title") or "Untitled", "duration": dur, "uploader": info.get("uploader") or info.get("channel"),
-            "id": info.get("id"), "url": info.get("webpage_url") or url, "site": info.get("extractor_key")}
+            "id": info.get("id"), "url": safe_url, "site": info.get("extractor_key")}
 
 
 def download(url, folder, progress=None, cancel=None, name="source"):
@@ -97,10 +103,13 @@ def download(url, folder, progress=None, cancel=None, name="source"):
     path = None
     stop = threading.Event()
 
-    def watch():                                       # stop yt-dlp promptly when the step is cancelled
+    def watch():                                       # stop yt-dlp and its children promptly when cancelled
         while not stop.wait(0.3):
             if cancel is not None and cancel.is_set() and proc.poll() is None:
-                proc.terminate()
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                except OSError:
+                    proc.terminate()
                 return
     threading.Thread(target=watch, daemon=True).start()
     try:
@@ -117,6 +126,12 @@ def download(url, folder, progress=None, cancel=None, name="source"):
     finally:
         stop.set()
     if cancel is not None and cancel.is_set():
+        for f in os.listdir(folder):
+            if f.startswith(name + "."):
+                try:
+                    os.remove(os.path.join(folder, f))
+                except OSError:
+                    pass
         raise FetchError("cancelled")
     if proc.returncode != 0 or not path or not os.path.isfile(path):
         raise FetchError(_clean_error("".join(errors)) if errors else "the download failed")

@@ -15,14 +15,14 @@
   // which stage a setting change makes out of date
   const AFFECTS = { preset: "separate", overrides: "separate", mode: "stems", stems_model: "stems", voice: "convert", pitch: "convert",
     index_rate: "convert", protect: "convert", rms_mix_rate: "convert", f0_method: "convert", backing: "convert",
-    dereverb_model: "cleanup", debleed_model: "cleanup", vocal_fx: "mix", mixer: "mix", master: "master" };
+    dereverb_model: "cleanup", debleed_model: "cleanup", denoise_model: "cleanup", vocal_fx: "mix", mixer: "mix", master: "master" };
   const OVERRIDE_AFFECTS = { vocal_models: "separate", ensemble: "separate", overlap: "separate", precision: "separate",
-    split_backing: "split", karaoke_models: "split", dereverb: "cleanup", debleed: "cleanup", rvc_fp32: "convert", stems_overlap: "stems" };
+    split_backing: "split", karaoke_models: "split", dereverb: "cleanup", debleed: "cleanup", denoise: "cleanup", rvc_fp32: "convert", stems_overlap: "stems" };
 
   const S = { visible: false, view: "list", pid: null, p: null, list: [], sys: null, models: [], voices: [], presets: {}, notes: {},
-    timer: null, tick: 0, staleFrom: null, built: null, uploads: new Map() };
+    timer: null, tick: 0, pollSeq: 0, staleFrom: null, built: null, settingsSig: "", voicesSig: "", unavail: null, uploads: new Map() };
   const P = { ctx: null, bufs: new Map(), loading: new Map(), gains: new Map(), srcs: [], t0: 0, off: 0, playing: false,
-    mode: "mix", dur: 0, solo: new Set(), raf: 0, peaks: new Map() };
+    mode: "mix", dur: 0, solo: new Set(), raf: 0, peaks: new Map(), wave: null, scrub: null, playGen: 0, ro: null };
 
   window.Studio = { show, hide, upload };
   const box = (tag, cls, ...kids) => { const e = el(tag, cls); e.append(...kids.filter(k => k != null && k !== "")); return e; };
@@ -32,45 +32,78 @@
     const d = await api("/api/studio/state");
     S.list = d.projects; S.sys = d.system; S.voices = d.voices; S.models = d.models; S.presets = d.presets; S.notes = d.preset_notes;
   }
-  async function loadProject() {
-    const p = await api(`/api/studio/projects/${S.pid}`);
+  async function loadProject(pid) {
+    const p = await api(`/api/studio/projects/${pid}`);
+    if (S.view !== "project" || S.pid !== pid) return false;
     const first = !S.p || S.p.id !== p.id;
+    if (!first && mixTimer && S.p && S.p.settings && S.p.settings.mixer) {
+      p.settings.mixer = S.p.settings.mixer;         // keep unsent local mixer moves during debounce
+    }
     S.p = p;
     S.staleFrom = p.stale_from || null;            // the server keeps track of what is out of date
-    if (first) { S.built = null; rememberTemplate(); }
+    if (first) { S.built = null; S.settingsSig = ""; rememberTemplate(); }
+    return true;
   }
   function show() {
+    const wasVisible = S.visible;
     S.visible = true;
+    S.unavail = null;
     const m = location.hash.match(/^#studio\/([0-9a-f]{12})/);
-    if (m) { S.view = "project"; S.pid = m[1]; } else if (S.view !== "project") S.view = "list";
-    poll(true);
+    const hashPid = m ? m[1] : null;
+    if (hashPid && (S.view !== "project" || S.pid !== hashPid)) { S.view = "project"; S.pid = hashPid; }
+    else if (!hashPid && S.view !== "project") S.view = "list";
+    if (!wasVisible) poll(true);
   }
-  function hide() { S.visible = false; clearTimeout(S.timer); pause(); }
+  function hide() { S.visible = false; clearTimeout(S.timer); P.playGen++; pause(); }
+  function drawUnavailable(msg) {
+    S.built = "unavail";
+    const card = el("div", "panel");
+    card.append(el("h3", "", "Song Studio isn't set up yet"),
+      el("p", "note", msg),
+      el("p", "note", "Run ./studio/install.sh in the Hankify folder, then restart Hankify Web to enable the Studio tab."));
+    root.replaceChildren(card);
+  }
   async function poll(now) {
     clearTimeout(S.timer);
     if (!S.visible) return;
+    const seq = ++S.pollSeq, view = S.view, pid = S.pid;
     try {
-      if (S.view === "list" || !S.list.length || S.tick % 4 === 0) await loadState();
-      if (S.view === "project") await loadProject();
-      else if (S.tick % 2 === 0) S.sys = await api("/api/studio/system");
+      if (view === "list" || !S.list.length || S.tick % 4 === 0) await loadState();
+      if (seq !== S.pollSeq || !S.visible || S.view !== view || S.pid !== pid) return;
+      if (view === "project") {
+        if (!(await loadProject(pid))) return;
+      } else if (S.tick % 2 === 0) {
+        S.sys = await api("/api/studio/system");
+      }
+      if (seq !== S.pollSeq || !S.visible || S.view !== view || S.pid !== pid) return;
+      S.unavail = null;
       draw();
     } catch (e) {
-      if (S.view === "project" && /no such project/.test(e.message)) { openList(); toast("That project is gone.", true); }
+      if (seq !== S.pollSeq || !S.visible) return;
+      if (/not installed|disabled in the config|unavailable/i.test(e.message || "")) {
+        S.unavail = e.message;
+        drawUnavailable(e.message);
+        return;
+      }
+      if (S.view === "project" && /no such project/.test(e.message)) { openList(); toast("That project is gone.", true); return; }
     }
     S.tick++;
     const busy = S.p && S.p.running;
     S.timer = setTimeout(() => poll(), busy ? 1200 : 3000);
   }
   async function saveSettings(change, affects) {
-    if (!S.p) return;
+    if (!S.p || !S.pid) return;
+    const pid = S.pid;
     setTimeout(rememberTemplate, 0);
     if (affects) markStale(affects);
     try {
-      S.p = Object.assign(S.p, await api(`/api/studio/projects/${S.pid}/settings`,
-        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change) }));
+      const updated = await api(`/api/studio/projects/${pid}/settings`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change) });
+      if (S.pid !== pid || !S.p) return;
+      S.p = Object.assign(S.p, updated);
       S.staleFrom = S.p.stale_from || null;
     } catch (e) { toast(e.message, true); }
-    drawProject();
+    if (S.pid === pid && S.p) drawProject();
   }
   function markStale(stage) {
     const st = S.p.stages[stage];
@@ -112,15 +145,26 @@
   }
 
   /* ---------------------------------------------------------------- navigation */
+  function resetPlayer() {
+    P.playGen++;
+    pause();
+    clearTimeout(mixTimer); mixTimer = 0;
+    if (P.ro) { P.ro.disconnect(); P.ro = null; }
+    P.bufs.clear(); P.loading.clear(); P.peaks.clear(); P.solo.clear();
+    P.off = 0; P.dur = 0; P.wave = null; P.scrub = null;
+    trackSig = "";
+    S.settingsSig = "";
+  }
   function openProject(id) {
-    pause(); P.bufs.clear(); P.peaks.clear(); P.off = 0; P.solo.clear();
+    resetPlayer();
     S.view = "project"; S.pid = id; S.p = null; S.built = null;
     try { history.replaceState(null, "", "#studio/" + id); } catch {}
     root.replaceChildren(el("div", "note", "Loading…"));
     poll(true);
   }
   function openList() {
-    pause(); S.view = "list"; S.pid = null; S.p = null; S.built = null;
+    resetPlayer();
+    S.view = "list"; S.pid = null; S.p = null; S.built = null;
     try { history.replaceState(null, "", "#studio"); } catch {}
     poll(true);
   }
@@ -133,8 +177,10 @@
       cancelled: el("span", "badge", "Cancelled"), new: el("span", "badge", "New"), stopped: el("span", "badge", "Stopped") }[p.status] || el("span", "badge", p.status);
   }
   function drawList() {
+    const vSig = S.voices.map(v => v.file).join("\n");
     if (S.built !== "list") {
       S.built = "list";
+      S.voicesSig = vSig;
       root.replaceChildren(buildHero());
       const hero = root.firstChild;
       const list = el("div", "st-list"); list.id = "stList";
@@ -143,6 +189,14 @@
       models.append(el("summary", "", "Separation models"));
       models.ontoggle = () => { if (models.open) drawModels(); };
       root.replaceChildren(hero, list, sys, models);
+    } else if (vSig !== S.voicesSig) {
+      S.voicesSig = vSig;
+      const sel = $("stNewVoice");
+      if (sel) {
+        const cur = sel.value || newOpts().voice || "";
+        sel.replaceChildren(new Option("Pick a voice…", ""), ...S.voices.map(v => new Option(v.name, v.file)));
+        sel.value = S.voices.some(v => v.file === cur) ? cur : "";
+      }
     }
     const list = $("stList");
     const cards = S.list.map(p => {
@@ -216,7 +270,7 @@
     // what new songs start with
     const o = newOpts();
     const opts = el("div", "st-new");
-    const voiceSel = el("select", "input");
+    const voiceSel = el("select", "input"); voiceSel.id = "stNewVoice";
     voiceSel.append(new Option("Pick a voice…", ""), ...S.voices.map(v => new Option(v.name, v.file)));
     voiceSel.value = o.voice || "";
     voiceSel.onchange = () => saveNewOpts(Object.assign(newOpts(), { voice: voiceSel.value }));
@@ -244,8 +298,11 @@
     }
   }
   const boxOf = (tag, cls, kids) => box(tag, cls, ...kids);
+  let modelsTimer = 0;
   async function drawModels() {
+    clearTimeout(modelsTimer);
     const panel = $("stModels");
+    if (!panel) return;
     try {
       const { models } = await api("/api/studio/models");
       const rows = models.map(m => {
@@ -254,28 +311,48 @@
         const ours = m.measured ? Object.values(m.measured)[0] : null;
         r.append(el("span", "dot"), el("span", "name", m.name), el("span"));
         if (m.installed) r.classList.add("done");
-        const bits = [m.task, m.architecture.replace("_", "-"), m.license];
+        const bits = [m.task, (m.architecture || "").replaceAll("_", "-"), m.license];
         if (mv) bits.push(`MVSep ${mv.vocals ? "vocals " + mv.vocals : "drums " + mv.drums} dB`);
         if (ours) bits.push(`our test: vocals ${ours.vocals_sdr_mean} dB, ${ours.realtime_x}x realtime, ${ours.peak_vram_mib} MiB`);
         if (m.install && m.install.running) bits.push(`downloading ${Math.round(100 * (m.install.progress || 0))}%`);
         if (m.install && m.install.error) bits.push("error: " + m.install.error);
         r.append(el("span", "detail", bits.join(" · ")));
+        const mid = encodeURIComponent(m.id);
         const act = m.installed
-          ? button("Remove", "ghost danger", async () => { if (!confirm(`Remove ${m.name}?`)) return; await api(`/api/studio/models/${m.id}`, { method: "DELETE" }); drawModels(); })
-          : button("Install", "ghost", async () => { await api(`/api/studio/models/${m.id}/install`, { method: "POST" }); setTimeout(drawModels, 800); });
+          ? button("Remove", "ghost danger", async () => {
+              if (!confirm(`Remove ${m.name}?`)) return;
+              try { await api(`/api/studio/models/${mid}`, { method: "DELETE" }); drawModels(); }
+              catch (e) { toast(e.message, true); }
+            })
+          : button("Install", "ghost", async () => {
+              try { await api(`/api/studio/models/${mid}/install`, { method: "POST" }); modelsTimer = setTimeout(drawModels, 800); }
+              catch (e) { toast(e.message, true); }
+            });
         r.children[2].replaceWith(act);
         return r;
       });
       panel.replaceChildren(el("summary", "", "Separation models"), el("p", "note", "Models download when a run first needs them, and are checked against their published SHA-256. Add more without code changes: see docs/studio.md."), boxOf("div", "stages", rows));
       panel.open = true;
+      if (models.some(m => m.install && m.install.running)) modelsTimer = setTimeout(drawModels, 1500);
     } catch (e) { toast(e.message, true); }
   }
 
   /* ---------------------------------------------------------------- drawing: project */
+  function settingsSig(p) {
+    const s = p.settings || {};
+    return JSON.stringify([s.preset, s.mode, s.overrides, s.backing, s.voice, s.pitch, s.f0_method, s.dereverb_model,
+      s.index_rate, s.protect, s.rms_mix_rate, S.voices.map(v => v.file)]);
+  }
   function drawProject() {
     const p = S.p;
     if (!p) return;
     if (S.built !== p.id) buildProject();
+    else {
+      const ssig = settingsSig(p);
+      const stBox = $("stSettings");
+      const dragging = stBox && stBox.contains(document.activeElement) && document.activeElement.type === "range";
+      if (ssig !== S.settingsSig && !dragging) { S.settingsSig = ssig; drawSettings(); }
+    }
     drawHeader(); drawStages(); drawTracksIfChanged(); drawSystem($("stSys")); drawExport();
   }
   function buildProject() {
@@ -294,6 +371,7 @@
     right.append(settings, stages, exp, sys);
     grid.append(left, right);
     root.replaceChildren(head, grid);
+    S.settingsSig = settingsSig(p);
     buildPlayer(); drawSettings(); drawFx();
   }
   function drawHeader() {
@@ -312,7 +390,7 @@
     const info = p.info || {};
     const bits = [badge(p), " ", [info.seconds ? fmt(info.seconds) : null, info.sr ? (info.sr / 1000) + " kHz" : null,
       info.lufs != null && isFinite(info.lufs) ? info.lufs + " LUFS" : null, info.bpm ? Math.round(info.bpm) + " BPM" : null].filter(Boolean).join(" · ")];
-    if (p.source_url) {
+    if (p.source_url && /^https?:\/\//i.test(p.source_url)) {
       const a = el("a", "", (p.source_meta && p.source_meta.site) || "source");
       a.href = p.source_url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.color = "inherit";
       bits.push(" · from ", a);
@@ -322,7 +400,8 @@
     const want = p.running ? "run" : "idle";
     if (acts.dataset.state !== want) {
       acts.dataset.state = want;
-      if (p.running) acts.replaceChildren(button("Cancel", "ghost danger", () => api(`/api/studio/projects/${S.pid}/cancel`, { method: "POST" }).then(() => poll(true))));
+      if (p.running) acts.replaceChildren(button("Cancel", "ghost danger", () =>
+        api(`/api/studio/projects/${S.pid}/cancel`, { method: "POST" }).then(() => poll(true)).catch(e => toast(e.message, true))));
       else {
         const go = button("Replace Vocals", "primary big", () => {
           if (!S.p.settings.voice) return toast("Pick a voice first.", true);
@@ -330,7 +409,8 @@
         }, "Runs every step with these settings; steps whose inputs and settings haven't changed are reused");
         const del = button("Delete", "ghost danger", async () => {
           if (!confirm(`Delete the project "${S.p.title}"? Its cached stems stay until the cache is cleared.`)) return;
-          await api(`/api/studio/projects/${S.pid}`, { method: "DELETE" }); openList();
+          try { await api(`/api/studio/projects/${S.pid}`, { method: "DELETE" }); openList(); }
+          catch (e) { toast(e.message, true); }
         });
         acts.replaceChildren(del, go);
       }
@@ -404,7 +484,10 @@
         { "2": "Vocals and instrumental.", "4": "Vocals, drums, bass, other.", "6": "Vocals, drums, bass, guitar, piano, other." }[s.mode]),
       sw("Split lead and backing vocals", e.split_backing, v => override("split_backing", v), "Only the lead is converted unless you choose otherwise below."),
       field("Backing vocals", seg([["keep", "Keep original"], ["convert", "Convert"], ["mute", "Leave out"]], s.backing,
-        v => saveSettings({ backing: v }, v === "convert" || s.backing === "convert" ? "convert" : "mix"))),
+        v => {
+          const prev = S.p.settings.backing;
+          saveSettings({ backing: v }, v === "convert" || prev === "convert" ? "convert" : "mix").then(() => updateGains());
+        })),
       sw("Remove reverb and echo before converting", e.dereverb, v => override("dereverb", v), "RVC converts a dry voice more cleanly; add space back with the effects."),
       sw("Remove instrument bleed from the vocal", e.debleed, v => override("debleed", v)),
       sw("Reduce noise in the vocal", e.denoise, v => override("denoise", v)),
@@ -643,7 +726,9 @@
     box.replaceChildren(el("h3", "", "Listen"), tr, ov, ab, tracks,
       el("p", "note", "Original, Mix and Final stay in sync: switch while it plays to compare. Mute (M), solo (S) and the faders change what you hear right away; render the mix to put them in the final song."), cmp);
     drawModes();
-    new ResizeObserver(() => drawWave()).observe(cv);
+    if (P.ro) P.ro.disconnect();
+    P.ro = new ResizeObserver(() => drawWave());
+    P.ro.observe(cv);
   }
   function mixerTracks() { return S.p.tracks.filter(t => !["original", "final"].includes(t.name)); }
   function drawModes() {
@@ -686,12 +771,13 @@
   }
   let mixTimer = 0;
   function setMix(name, change) {
+    const pid = S.pid;
     const mixer = JSON.parse(JSON.stringify(S.p.settings.mixer || {}));
     mixer[name] = Object.assign({ gain_db: 0, mute: DEFAULT_OFF.has(name) }, mixer[name] || {}, change);
     S.p.settings.mixer = mixer;
     updateGains();
     clearTimeout(mixTimer);
-    mixTimer = setTimeout(() => saveSettings({ mixer }, "mix"), 500);
+    mixTimer = setTimeout(() => { mixTimer = 0; if (S.pid === pid && S.p) saveSettings({ mixer }, "mix"); }, 500);
   }
   function drawTracks(force) {
     const box = $("stTracks");
@@ -735,19 +821,21 @@
     const cv = $("stWave");
     if (!cv) return;
     const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
-    cv.width = Math.max(1, r.width * dpr); cv.height = Math.max(1, r.height * dpr);
+    const tw = Math.max(1, Math.round(r.width * dpr)), th = Math.max(1, Math.round(r.height * dpr));
+    if (cv.width !== tw || cv.height !== th) { cv.width = tw; cv.height = th; }
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const W = r.width, H = r.height, css = getComputedStyle(document.documentElement);
+    const colPlayed = css.getPropertyValue("--accent"), colRest = css.getPropertyValue("--line-2"), colHead = css.getPropertyValue("--text");
     g.clearRect(0, 0, W, H);
     const pk = P.wave && P.wave.peaks;
     if (pk && pk.length) {
       const mid = H / 2, at = P.dur ? (P.scrub != null ? P.scrub : pos()) / P.dur : 0;
       for (let i = 0; i < W; i++) {
         const [lo, hi] = pk[Math.min(pk.length - 1, Math.floor(i / W * pk.length))];
-        g.fillStyle = i / W <= at ? css.getPropertyValue("--accent") : css.getPropertyValue("--line-2");
+        g.fillStyle = i / W <= at ? colPlayed : colRest;
         g.fillRect(i, mid - hi * (mid - 4), 1, Math.max(1, (hi - lo) * (mid - 4)));
       }
-      g.fillStyle = css.getPropertyValue("--text");
+      g.fillStyle = colHead;
       g.fillRect(Math.round(at * W), 0, 1.5, H);
     }
   }
@@ -760,17 +848,17 @@
     return mixerTracks();
   }
   async function getBuf(t) {
-    const key = t.name + "@" + t.v;
+    const pid = S.pid, key = t.name + "@" + t.v;
     if (P.bufs.has(key)) return P.bufs.get(key);
     if (!P.loading.has(key)) {
       P.loading.set(key, (async () => {
         drawTracks();
-        const r = await fetch(`/api/studio/projects/${S.pid}/tracks/${t.name}?format=flac16&v=${t.v}`);
+        const r = await fetch(`/api/studio/projects/${pid}/tracks/${t.name}?format=flac16&v=${t.v}`);
         if (!r.ok) throw new Error(`couldn't load ${TRACK_LABEL[t.name] || t.name}`);
         const buf = await actx().decodeAudioData(await r.arrayBuffer());
-        P.bufs.set(key, buf);
+        if (S.pid === pid) P.bufs.set(key, buf);
         P.loading.delete(key);
-        drawTracks();
+        if (S.pid === pid) drawTracks();
         return buf;
       })().catch(e => { P.loading.delete(key); throw e; }));
     }
@@ -784,6 +872,7 @@
     if (P.mode !== "mix") return 1;
     const st = mixState(name);
     if (P.solo.size) return P.solo.has(name) ? 10 ** (st.gain / 20) : 0;
+    if (name === "backing" && S.p && S.p.settings.backing === "mute") return 0;
     return st.mute ? 0 : 10 ** (st.gain / 20);
   }
   function updateGains() {
@@ -793,14 +882,20 @@
   async function startPlay() {
     const tracks = activeTracks();
     if (!tracks.length) return toast("Nothing to play yet: run the first steps.", true);
+    const gen = ++P.playGen, pid = S.pid, mode = P.mode;
     const btn = $("stPlay");
-    btn.lastChild.textContent = "Loading…";
+    if (btn) btn.lastChild.textContent = "Loading…";
     try {
-      actx().resume();
+      await actx().resume();
       const bufs = await Promise.all(tracks.map(getBuf));
+      if (gen !== P.playGen || !S.visible || S.view !== "project" || S.pid !== pid || P.mode !== mode) return;
       P.dur = Math.max(...bufs.map(b => b.duration));
       begin(tracks, bufs, P.off >= P.dur - 0.05 ? 0 : P.off);
-    } catch (e) { toast(e.message, true); btn.lastChild.textContent = "Play"; }
+    } catch (e) {
+      if (gen !== P.playGen) return;
+      toast(e.message, true);
+      const b = $("stPlay"); if (b) b.lastChild.textContent = "Play";
+    }
   }
   function begin(tracks, bufs, at) {
     stopSources();
@@ -814,7 +909,7 @@
     });
     for (const [name, g] of P.gains) if (!tracks.some(t => t.name === name)) g.gain.value = 0;
     P.t0 = when - at; P.playing = true;
-    const btn = $("stPlay"); btn.classList.add("on"); btn.lastChild.textContent = "Pause";
+    const btn = $("stPlay"); if (btn) { btn.classList.add("on"); btn.lastChild.textContent = "Pause"; }
     cancelAnimationFrame(P.raf); frame();
   }
   function frame() {
@@ -827,6 +922,7 @@
   }
   function stopSources() { for (const s of P.srcs) { try { s.stop(); } catch {} } P.srcs = []; }
   function pause() {
+    P.playGen++;
     if (P.playing) P.off = pos();
     P.playing = false; stopSources(); cancelAnimationFrame(P.raf);
     const btn = $("stPlay"); if (btn) { btn.classList.remove("on"); btn.lastChild.textContent = "Play"; }

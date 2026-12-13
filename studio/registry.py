@@ -27,6 +27,21 @@ INSTALLED = os.path.join(MODELS_DIR, "installed.json")     # pinned hashes, inst
 MEASURED = os.path.join(MODELS_DIR, "measured.json")       # our own benchmark numbers (studio/bench.py)
 
 _lock = threading.Lock()
+_model_locks = {}
+
+
+def _model_lock(model_id):
+    with _lock:
+        lk = _model_locks.get(model_id)
+        if lk is None:
+            lk = _model_locks[model_id] = threading.Lock()
+        return lk
+
+
+def _safe_name(value, label):
+    if not isinstance(value, str) or not value or value in (".", "..") or "/" in value or "\\" in value:
+        raise RegistryError(f"invalid {label}: {value!r}")
+    return value
 
 
 class RegistryError(Exception):
@@ -79,7 +94,7 @@ def get(model_id):
 
 
 def path_of(model, name):
-    return os.path.join(MODELS_DIR, model["id"], name)
+    return os.path.join(MODELS_DIR, _safe_name(model["id"], "model id"), _safe_name(name, "file name"))
 
 
 def checkpoint_path(model):
@@ -137,6 +152,10 @@ def _download(urls, dest, progress=None, cancel=None):
             os.replace(dest + ".part", dest)
             return url
         except RegistryError:
+            try:
+                os.remove(dest + ".part")
+            except OSError:
+                pass
             raise
         except Exception as e:  # noqa: BLE001 - try the next mirror
             last = f"{url}: {type(e).__name__}: {e}"
@@ -150,38 +169,40 @@ def _download(urls, dest, progress=None, cancel=None):
 def install(model_id, progress=None, cancel=None, log=print):
     """Download (if missing) and verify every file of a model. Safe to call again: verified files are kept."""
     model = get(model_id)
-    folder = os.path.join(MODELS_DIR, model["id"])
-    os.makedirs(folder, exist_ok=True)
-    with _lock:
-        pinned = _read_json(INSTALLED, {})
-    record = pinned.get(model["id"], {"files": {}})
-    total_files = len(model["files"])
-    for i, f in enumerate(model["files"]):
-        dest = path_of(model, f["name"])
-        want = f.get("sha256") or record["files"].get(f["name"])
-        if os.path.isfile(dest):
+    mid = _safe_name(model["id"], "model id")
+    with _model_lock(mid):
+        folder = os.path.join(MODELS_DIR, mid)
+        os.makedirs(folder, exist_ok=True)
+        with _lock:
+            pinned = _read_json(INSTALLED, {})
+        record = pinned.get(mid, {"files": {}})
+        total_files = len(model["files"])
+        for i, f in enumerate(model["files"]):
+            dest = path_of(model, f["name"])
+            want = f.get("sha256") or record["files"].get(f["name"])
+            if os.path.isfile(dest):
+                got = sha256_file(dest)
+                if want and got != want:
+                    log(f"{f['name']}: checksum mismatch on disk, downloading again")
+                    os.remove(dest)
+                else:
+                    record["files"][f["name"]] = got
+                    continue
+            log(f"downloading {f['name']}")
+            prog = (lambda d, t, s, i=i: progress(i, total_files, d, t, s)) if progress else None
+            url = _download(f["urls"], dest, prog, cancel)
             got = sha256_file(dest)
             if want and got != want:
-                log(f"{f['name']}: checksum mismatch on disk, downloading again")
                 os.remove(dest)
-            else:
-                record["files"][f["name"]] = got
-                continue
-        log(f"downloading {f['name']}")
-        prog = (lambda d, t, s, i=i: progress(i, total_files, d, t, s)) if progress else None
-        url = _download(f["urls"], dest, prog, cancel)
-        got = sha256_file(dest)
-        if want and got != want:
-            os.remove(dest)
-            raise RegistryError(f"{f['name']} from {url} failed verification (sha256 {got[:16]}…, expected {want[:16]}…)")
-        record["files"][f["name"]] = got
-        log(f"{f['name']}: verified" + ("" if f.get("sha256") else " (hash pinned on first download)"))
-    record["installed_at"] = record.get("installed_at") or time.time()
-    with _lock:
-        pinned = _read_json(INSTALLED, {})
-        pinned[model["id"]] = record
-        _write_json(INSTALLED, pinned)
-    return status(model)
+                raise RegistryError(f"{f['name']} from {url} failed verification (sha256 {got[:16]}…, expected {want[:16]}…)")
+            record["files"][f["name"]] = got
+            log(f"{f['name']}: verified" + ("" if f.get("sha256") else " (hash pinned on first download)"))
+        record["installed_at"] = record.get("installed_at") or time.time()
+        with _lock:
+            pinned = _read_json(INSTALLED, {})
+            pinned[mid] = record
+            _write_json(INSTALLED, pinned)
+        return status(model)
 
 
 def verify(model_id):
@@ -202,11 +223,13 @@ def verify(model_id):
 
 def remove(model_id):
     model = get(model_id)
-    shutil.rmtree(os.path.join(MODELS_DIR, model["id"]), ignore_errors=True)
-    with _lock:
-        pinned = _read_json(INSTALLED, {})
-        pinned.pop(model["id"], None)
-        _write_json(INSTALLED, pinned)
+    mid = _safe_name(model["id"], "model id")
+    with _model_lock(mid):
+        shutil.rmtree(os.path.join(MODELS_DIR, mid), ignore_errors=True)
+        with _lock:
+            pinned = _read_json(INSTALLED, {})
+            pinned.pop(mid, None)
+            _write_json(INSTALLED, pinned)
 
 
 def record_measurement(model_id, key, values):

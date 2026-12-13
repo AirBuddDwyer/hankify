@@ -365,6 +365,9 @@ class StudioAPI:
         except KeyError:
             h.fail(404, "no such project")
             return True
+        except registry.RegistryError as e:
+            h.fail(404, str(e))
+            return True
 
     def _handle(self, h, method, parts, query):
         S = self.studio

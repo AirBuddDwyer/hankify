@@ -524,9 +524,13 @@ function drawMode() {
   $("veilText").textContent = mic ? "Drop a voice clip" : "Drop to Hankify";
 }
 
+let voicesSig = null, hadVoices = null;
 function drawVoices() {
   const names = state.voices.map(v => v.file);
   if (!names.includes(settings.voice)) settings.voice = names[0] || "";
+  const sig = state.voices.map(v => `${v.file}|${v.name}|${v.index ? 1 : 0}`).join("\n") + "\n=" + settings.voice;
+  if (sig === voicesSig) return;
+  voicesSig = sig;
   const box = $("voices");
   box.replaceChildren(...state.voices.map(v => {
     const b = document.createElement("button");
@@ -549,7 +553,7 @@ function drawVoices() {
     : "MP3, FLAC, WAV, M4A or a video. Each one comes back sung in the voice you pick below.";
   $("pick").textContent = none ? "Choose a voice file" : "Choose songs";
   $("veilText").textContent = none ? "Drop the voice file" : "Drop to Hankify";
-  drawMode();
+  if (hadVoices !== !none) { hadVoices = !none; drawMode(); }
 }
 $("pick").onclick = () => (state.voices.length ? $("songInput") : $("voiceInput")).click();
 $("pickMemo").onclick = () => $("songInput").click();
@@ -1499,15 +1503,15 @@ dlg.addEventListener("keydown", e => {
   else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); $("edUndo").click(); }
 });
 $("edHear").onclick = async () => {
-  const sig = editSig(), btn = $("edHear");
+  const sig = editSig(), btn = $("edHear"), cid = ed.c && ed.c.id;
   stopPlay();
   btn.disabled = true; btn.textContent = "Rendering…";
   try {
-    const r = await fetch(`/api/takes/${ed.c.id}/preview`, { method: "POST", headers: { "Content-Type": "application/json" },
+    const r = await fetch(`/api/takes/${cid}/preview`, { method: "POST", headers: { "Content-Type": "application/json" },
                                                             body: JSON.stringify({ keep: ed.keep, ...ed.clean }) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
     const blob = await r.blob();
-    if (!dlg.open) return;
+    if (!dlg.open || !ed.c || ed.c.id !== cid) return;
     if (ed.previewUrl) URL.revokeObjectURL(ed.previewUrl);
     ed.previewUrl = URL.createObjectURL(blob); ed.previewSig = sig;
     const a = $("edAudio");
@@ -1515,7 +1519,7 @@ $("edHear").onclick = async () => {
     a.play().catch(() => {});
     $("edHearNote").textContent = "";
   } catch (e) { toast("Couldn't render it: " + e.message, true); }
-  finally { btn.textContent = "Hear the result"; drawEd(); }
+  finally { btn.textContent = "Hear the result"; if (dlg.open && ed.c && ed.c.id === cid) drawEd(); }
 };
 $("edSave").onclick = async () => {
   if (!dirty() || ed.saving) return;

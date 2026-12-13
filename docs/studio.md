@@ -42,7 +42,7 @@ mix → master (a few seconds). Several projects can share the same cached separ
   hour. In the Studio the download is part of the Import step (progress, cancel); the project keeps the link.
   yt-dlp is pinned in the studio venv; when YouTube changes and links start failing, update it with
   `uv pip install --python .venv-studio/bin/python -U "yt-dlp[default]"`.
-- **Batch**: drop several songs on the Studio list. With "Start right away with the settings of …" ticked, each one
+- **Batch**: drop several songs on the Studio list. With "Replace vocals right away" ticked, each one
   becomes a project and runs completely with the settings of the project you last worked on (minus its mixer moves).
   With two GPUs, two songs are processed at once.
 - **Separation models** (bottom of the project list): every registered model with its source, license, MVSep score,
@@ -118,7 +118,7 @@ checksums, the model authors' Hugging Face repos.
 
 **Where the state of the art is.** The best Multisong vocal scores are MVSep's own models and ensembles: MVSep Ensemble
 (12.48 dB vocals / 18.79 instrumental, 2026-11-20), BS-RoFormer 124 bands (12.33), SubRoformer, PolarFormer. As far as
-we could find they are not downloadable and run only on mvsep.com, so they are out (the brief asks for fully local).
+we could find they are not downloadable and run only on mvsep.com, so they are out (Song Studio runs fully locally).
 The best public checkpoints:
 
 | model | MVSep Multisong vocals / instrumental SDR | public | license |
@@ -134,7 +134,7 @@ The best public checkpoints:
 | Mel-RoFormer Kim | 10.98–11.08 / 17.28–17.39 | audio-separator | not stated |
 | BS-RoFormer ViperX 1297 (ep 317) | 10.93–10.98 / 17.24 | audio-separator | not stated |
 
-The brief's baseline checkpoints (`model_bs_roformer_ep_317_sdr_12.9755`, `ep_368_sdr_12.9628`,
+Common baseline checkpoints (`model_bs_roformer_ep_317_sdr_12.9755`, `ep_368_sdr_12.9628`,
 `vocals_mel_band_roformer`) are all in the registry; their "12.97 / 12.96" names are the authors' own validation
 numbers, not Multisong (where they score ≈10.9–11.1). Leap and Leap Xe are about 0.8 dB better on held-out songs.
 
@@ -156,8 +156,9 @@ it is built to load a model per call. The studio engine (`studio/separation.py`)
 ZFTurbo's Music-Source-Separation-Training (the scheme these checkpoints are trained and scored with): windows of the
 model's trained length (rounded to whole STFT hops, measured necessary: the models return ⌊n/hop⌋·hop samples),
 `overlap` windows per position with linear cross-fades of chunk/10, reflect padding so the song's edges get full
-context, float32 accumulation, fp16/bf16 autocast or fp32. Checkpoints are loaded with `torch.load(weights_only=True)`
-(no code execution) after SHA-256 verification. lucidrains/BS-RoFormer is the architecture's reference implementation
+context, float32 accumulation, fp16/bf16 autocast or fp32. YAML configs are loaded with a restricted `SafeLoader`
+(adding only `!!python/tuple`), checkpoints are loaded through `audio-separator`'s `RoformerLoader`, and downloads are
+SHA-256 verified against the registry (or pinned on first download). lucidrains/BS-RoFormer is the architecture's reference implementation
 (no trained weights); MSST is the training framework whose inference we reproduce; the UVR GUI remains what Hankify's
 Songs tab can drive.
 
@@ -255,7 +256,7 @@ any studio work: the same model ran at 6.5× realtime there vs 10.2× on GPU 1. 
 5:14 song with the Maximum preset both members of each ensemble ran concurrently on the two cards (61 s and 65 s
 inside a 70 s step). The scheduler now prefers the less busy card for single steps.
 
-Reproduce: `python studio/musdb_fetch.py --every 5 --tracks 10` (fetches the 10 test tracks by HTTP range from
+Reproduce: `.venv-studio/bin/python studio/musdb_fetch.py --every 5 --tracks 10` (fetches the 10 test tracks by HTTP range from
 Zenodo, ≈2 GB, CRC-checked), then `studio/bench.py separate|ensemble|multistem|throughput|compare|report` with the
 studio venv (`studio/run_benchmark.sh` runs all of it, exactly as behind these numbers). Full tables: [studio-benchmarks.md](studio-benchmarks.md).
 
@@ -285,7 +286,7 @@ No code change: put a JSON file in `models/studio/registry.d/` with the same fie
 
 `architecture` is `bs_roformer` or `mel_band_roformer` (MSST-format checkpoint + YAML config); `task` is `vocals`,
 `karaoke`, `multistem`, `dereverb`, `debleed` or `denoise`. A file without `sha256` is pinned to the hash seen on its
-first download. `python studio/registry.py list|install|verify|remove` manages them from a shell.
+first download. `python3 studio/registry.py list|install|verify|remove` manages them from a shell.
 
 ## Limitations
 

@@ -23,8 +23,12 @@ def measure(ref, est, sr, max_ms=150):
     a, hop = envelope(ref, sr)
     b, _ = envelope(est, sr)
     n = min(len(a), len(b))
+    if n < 2:
+        return 0.0, 0.0
     a, b = a[:n], b[:n]
-    m = int(max_ms / 1000 / (hop / sr))
+    m = min(int(max_ms / 1000 / (hop / sr)), n - 1)
+    if m < 1:
+        return 0.0, 0.0
     size = 1 << int(np.ceil(np.log2(2 * n)))
     xc = np.fft.irfft(np.fft.rfft(a, size) * np.conj(np.fft.rfft(b, size)), size)
     xc /= (np.sqrt(np.sum(a ** 2) * np.sum(b ** 2)) + 1e-12)
@@ -32,13 +36,13 @@ def measure(ref, est, sr, max_ms=150):
     vals = np.concatenate([xc[:m + 1], xc[-m:]])
     i = int(np.argmax(vals))
     lag, peak = float(lags[i]), float(vals[i])
-    # parabolic refinement between neighbouring lags
+    # parabolic refinement between neighbouring lags (only at a concave maximum)
     li = lags[i]
     left = xc[(li - 1) % size]
     right = xc[(li + 1) % size]
     denom = left - 2 * xc[li % size] + right
-    if abs(denom) > 1e-12:
-        lag += 0.5 * (left - right) / denom
+    if denom < -1e-12:
+        lag += max(-0.5, min(0.5, 0.5 * (left - right) / denom))
     return lag * hop, max(0.0, min(1.0, peak))
 
 

@@ -201,7 +201,7 @@ class Studio:
         before = effective(p["settings"])
         with self.lock:
             p["settings"] = deep_merge(p["settings"], changes)
-            for k in ("mixer",):            # replaced wholesale when given, so tracks can be reset
+            for k in ("mixer", "overrides"):  # replaced wholesale when given, so tracks/overrides can be reset
                 if k in changes:
                     p["settings"][k] = copy.deepcopy(changes[k])
             after = effective(p["settings"])

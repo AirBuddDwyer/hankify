@@ -34,6 +34,13 @@ import registry  # noqa: E402
 PRECISIONS = {"fp32": None, "fp16": torch.float16, "bf16": torch.bfloat16}
 
 
+class _MSSTLoader(yaml.SafeLoader):
+    """SafeLoader plus !!python/tuple used by MSST model configs."""
+
+
+_MSSTLoader.add_constructor("tag:yaml.org,2002:python/tuple", lambda loader, node: tuple(loader.construct_sequence(node)))
+
+
 class Cancelled(Exception):
     pass
 
@@ -105,7 +112,7 @@ class Engine:
             if not registry.is_installed(entry):
                 raise RuntimeError(f"model {model_id} is not installed")
             with open(registry.config_path(entry)) as f:
-                config = yaml.load(f, Loader=yaml.FullLoader)     # MSST configs use !!python/tuple
+                config = yaml.load(f, Loader=_MSSTLoader)        # MSST configs use !!python/tuple
             arch = entry["architecture"]
             if arch not in ("bs_roformer", "mel_band_roformer"):
                 raise RuntimeError(f"{model_id}: architecture {arch!r} is not supported by this engine")

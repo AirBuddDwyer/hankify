@@ -1,7 +1,9 @@
+<!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hankify Architecture</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: one reading column; the three figures break wider than the text and scroll sideways on phones. */
 :root {
@@ -133,6 +135,8 @@ tfoot td, tfoot th { background: var(--panel-2); font-weight: 750; border-bottom
 @media (max-width: 560px) { body { padding-block: 28px 56px; } main { gap: 44px; } .tally div { min-width: 0; flex: 1 1 40%; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+</head>
+<body>
 
 <main>
   <header>
@@ -238,9 +242,9 @@ tfoot td, tfoot th { background: var(--panel-2); font-weight: 750; border-bottom
 <text x="40" y="645" class="bt">Disk</text>
 <text x="110" y="645" class="bs">Song cache</text><text x="110" y="664" class="bd">every step's output, keyed by content</text>
 <text x="420" y="645" class="bs">Separation models</text><text x="420" y="664" class="bd">20 in the registry, SHA-256 checked</text>
-<text x="730" y="645" class="bs">RVC voices</text><text x="730" y="664" class="bd">7 voices: .pth model + .index</text>
+<text x="730" y="645" class="bs">RVC voices</text><text x="730" y="664" class="bd">your voices: .pth model + .index</text>
 </svg></div>
-      <figcaption>Each worker is a separate process pinned to one card, so models load once and stay loaded. The Songs tab still runs its original pipeline as a process per job, and it takes turns on GPU 1 with Studio steps through the same scheduler. Colors mark where work runs: amber for GPU 0, teal for GPU 1, violet for the CPU.</figcaption>
+      <figcaption>Example two-GPU layout. Each worker is a separate process pinned to a card, so models load once and stay loaded. The Songs tab still runs its original pipeline as a process per job, and any configured GPU takes turns between Hankify jobs and Studio steps through the same scheduler. Colors mark where work runs: amber for GPU 0, teal for GPU 1, violet for the CPU.</figcaption>
     </figure>
   </section>
 
@@ -248,9 +252,9 @@ tfoot td, tfoot th { background: var(--panel-2); font-weight: 750; border-bottom
     <h2 id="pipe-h">A Studio project, step by step</h2>
     <p class="intro">Pick a quality preset and a stem count to see exactly which models run. The two models of an ensemble run at the same time, one on each card. Then pick a change to see which steps redo their work and which reuse the cache.</p>
     <div class="controls">
-      <label class="ctl"><span>Quality</span><div class="seg" id="q" role="group" aria-label="Quality preset"></div></label>
-      <label class="ctl"><span>Stems</span><div class="seg" id="st" role="group" aria-label="Stem count"></div></label>
-      <label class="ctl"><span>If you change</span><div class="seg" id="ch" role="group" aria-label="What you change"></div></label>
+      <div class="ctl"><span>Quality</span><div class="seg" id="q" role="group" aria-label="Quality preset"></div></div>
+      <div class="ctl"><span>Stems</span><div class="seg" id="st" role="group" aria-label="Stem count"></div></div>
+      <div class="ctl"><span>If you change</span><div class="seg" id="ch" role="group" aria-label="What you change"></div></div>
     </div>
     <div class="tally" id="tally"></div>
     <ol class="steps" id="steps"></ol>
@@ -386,7 +390,12 @@ tfoot td, tfoot th { background: var(--panel-2); font-weight: 750; border-bottom
   };
   const ORDER = ["import", "separate", "stems", "split", "cleanup", "convert", "mix", "master", "export"];
   const state = { q: "max", st: "4", ch: "none" };
-  try { Object.assign(state, JSON.parse(localStorage.getItem("hk-arch") || "{}")); } catch {}
+  try {
+    const saved = JSON.parse(localStorage.getItem("hk-arch") || "{}");
+    if (saved && saved.q in P) state.q = saved.q;
+    if (saved && ["2", "4", "6"].includes(saved.st)) state.st = saved.st;
+    if (saved && saved.ch in CH) state.ch = saved.ch;
+  } catch {}
 
   function seg(id, opts, key) {
     const box = document.getElementById(id);
@@ -451,3 +460,5 @@ tfoot td, tfoot th { background: var(--panel-2); font-weight: 750; border-bottom
   render();
 })();
 </script>
+</body>
+</html>

@@ -43,7 +43,7 @@ drag the edges to trim, drag across a part to cut it out or keep only it, **Trim
 voices can be re-made from it in the same step; voices made from an older cut are marked and have **Update**.
 
 **Studio** (the third tab, or `/#studio`): a song-by-song vocal replacement workspace. Drop a song (or paste a YouTube link: that works in
-every tab) and it is decoded to 32-bit float, separated with current RoFormer models (BS-RoFormer Leap by default; 2, 4 or 6 stems; lead vs backing
+every tab) and it is decoded to 32-bit float, separated with current RoFormer models (BS-RoFormer Leap Xe by default; 2, 4 or 6 stems; lead vs backing
 vocals; optional reverb, bleed and noise removal), the lead is converted with your RVC voice (the same RVC engine and
 voices as the rest of Hankify), re-aligned to the sample, and the song is rebuilt around it with a vocal chain, a mixer
 (mute/solo/faders, original vs new vocal, original vs new song, all in sync) and a loudness-matched, true-peak-limited
