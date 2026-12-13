@@ -80,7 +80,7 @@
       draw();
     } catch (e) {
       if (seq !== S.pollSeq || !S.visible) return;
-      if (/not installed|disabled in the config|unavailable/i.test(e.message || "")) {
+      if (/isn't installed|not installed|disabled in the config|unavailable/i.test(e.message || "")) {
         S.unavail = e.message;
         drawUnavailable(e.message);
         return;

@@ -13,6 +13,8 @@ def envelope(x, sr, hop_s=0.001):
     x = np.atleast_2d(x).astype(np.float64).mean(axis=0)
     hop = max(1, int(round(sr * hop_s)))
     n = len(x) // hop
+    if n == 0:
+        return np.zeros(0, dtype=np.float64), hop
     e = np.sqrt((x[:n * hop] ** 2).reshape(n, hop).mean(axis=1) + 1e-12)
     e = np.log10(e + 1e-4)
     return e - e.mean(), hop
