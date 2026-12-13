@@ -2,7 +2,10 @@ __pycache__/
 *.bak*
 *.log
 config.json
+config.*.json
+!config.example.json
 .venv/
+.venv-studio/
 
 # never commit models, audio, video or art
 *.pth

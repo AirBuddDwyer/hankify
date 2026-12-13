@@ -1,0 +1,453 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hankify Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one reading column; the three figures break wider than the text and scroll sideways on phones. */
+:root {
+  --bg: #f6f1ea; --panel: #fffdf9; --panel-2: #f1eae0; --line: #e2d8ca; --line-2: #cdbfae;
+  --ink: #231d17; --dim: #6c6156; --faint: #988b7d;
+  --accent: #c9760a; --accent-soft: rgba(201,118,10,.12);
+  --g0: #c9760a; --g0-soft: rgba(201,118,10,.13);
+  --g1: #2f7f86; --g1-soft: rgba(47,127,134,.13);
+  --cpu: #7b6a9c; --cpu-soft: rgba(123,106,156,.13);
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #14110f; --panel: #1d1916; --panel-2: #26211d; --line: #362f29; --line-2: #4a4038;
+  --ink: #f3ece4; --dim: #a89c90; --faint: #7a6f65; --accent: #f2a33a; --accent-soft: rgba(242,163,58,.14);
+  --g0: #f2a33a; --g0-soft: rgba(242,163,58,.15); --g1: #5cc3c9; --g1-soft: rgba(92,195,201,.14);
+  --cpu: #ad9bd1; --cpu-soft: rgba(173,155,209,.14); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #14110f; --panel: #1d1916; --panel-2: #26211d; --line: #362f29; --line-2: #4a4038;
+  --ink: #f3ece4; --dim: #a89c90; --faint: #7a6f65; --accent: #f2a33a; --accent-soft: rgba(242,163,58,.14);
+  --g0: #f2a33a; --g0-soft: rgba(242,163,58,.15); --g1: #5cc3c9; --g1-soft: rgba(92,195,201,.14);
+  --cpu: #ad9bd1; --cpu-soft: rgba(173,155,209,.14); color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--font); -webkit-font-smoothing: antialiased;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 72px; }
+main { max-width: 1040px; margin: 0 auto; display: grid; gap: 56px; }
+header { max-width: 680px; }
+.eyebrow { font-size: 12.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--accent); margin: 0 0 10px; }
+h1 { font-size: clamp(30px, 5vw, 42px); line-height: 1.1; letter-spacing: -.03em; margin: 0 0 14px; text-wrap: balance; }
+h2 { font-size: 22px; letter-spacing: -.02em; margin: 0 0 8px; text-wrap: balance; }
+p { margin: 0; max-width: 680px; text-wrap: pretty; }
+.lede { font-size: 18px; color: var(--dim); }
+section { display: grid; gap: 16px; min-width: 0; }
+.intro { color: var(--dim); }
+figure { margin: 0; display: grid; gap: 12px; min-width: 0; }
+.scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+.scroll svg { display: block; min-width: 860px; width: 100%; height: auto; }
+figcaption { font-size: 14px; color: var(--dim); max-width: 760px; }
+code, .mono { font-family: var(--mono); font-size: .88em; }
+
+/* system map */
+.sys text { fill: var(--ink); font-family: var(--font); }
+.sys .bt { font-size: 14px; font-weight: 700; }
+.sys .bs { font-size: 12.5px; font-weight: 600; fill: var(--ink); }
+.sys .bd { font-size: 12px; fill: var(--dim); }
+.sys .lbl { font-size: 12px; fill: var(--dim); font-style: italic; }
+.sys .pt { font-size: 12.5px; font-weight: 650; }
+.frame { fill: var(--panel-2); stroke: var(--line-2); stroke-width: 1; }
+.server { fill: var(--panel-2); }
+.disk { fill: var(--panel-2); stroke-dasharray: 5 4; }
+.inner { fill: var(--panel); stroke: var(--line-2); }
+.inner.hot, .pill.hot { stroke: var(--accent); stroke-width: 1.6; }
+.pill { fill: var(--panel); stroke: var(--line-2); }
+.w, .hw { stroke-width: 1.4; }
+.w.g0, .hw.g0 { fill: var(--g0-soft); stroke: var(--g0); }
+.w.g1, .hw.g1 { fill: var(--g1-soft); stroke: var(--g1); }
+.w.cpu, .hw.cpu { fill: var(--cpu-soft); stroke: var(--cpu); }
+.flow { stroke: var(--ink); stroke-width: 1.5; fill: none; }
+.cut { stroke: var(--panel-2); stroke-width: 9; }
+.ahead { fill: var(--ink); }
+.dot { fill: var(--ink); }
+.data { stroke: var(--faint); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.hw-link { stroke-width: 2; }
+.hw-link.g0 { stroke: var(--g0); } .hw-link.g1 { stroke: var(--g1); } .hw-link.cpu { stroke: var(--cpu); }
+
+/* pipeline */
+.controls { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: end; }
+.ctl { display: grid; gap: 6px; }
+.ctl > span { font-size: 12.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.seg button { font: inherit; font-size: 14px; font-weight: 650; border: 0; background: none; color: var(--dim); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tally { display: flex; flex-wrap: wrap; gap: 10px; }
+.tally div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-width: 150px; }
+.tally b { display: block; font-size: 26px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tally small { color: var(--dim); font-size: 13px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.step { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 14px; }
+.rail { display: grid; justify-items: center; grid-template-rows: auto 1fr; }
+.node { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 750;
+  background: var(--panel); border: 2px solid var(--line-2); color: var(--dim); font-variant-numeric: tabular-nums; }
+.rail i { width: 2px; background: var(--line-2); min-height: 14px; }
+.step:last-child .rail i { display: none; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin-bottom: 12px; min-width: 0; }
+.card h3 { margin: 0; font-size: 16.5px; letter-spacing: -.01em; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.card p { font-size: 14px; color: var(--dim); margin-top: 4px; max-width: none; }
+.where { font-size: 11.5px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; }
+.where.gpu { color: var(--g1); background: var(--g1-soft); } .where.cpu { color: var(--cpu); background: var(--cpu-soft); }
+.state { font-size: 12px; font-weight: 650; color: var(--faint); margin-left: auto; }
+.models { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel-2); }
+.chip small { color: var(--dim); font-weight: 500; }
+.chip.par { border-color: var(--g0); }
+.step.off .card { background: transparent; border-style: dashed; }
+.step.off .card h3, .step.off .card p { color: var(--faint); }
+.step.off .node { border-style: dashed; color: var(--faint); }
+.step.on .node { border-color: var(--accent); color: var(--accent); }
+.step.rerun .node { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.step.reuse .card { opacity: .62; }
+
+/* gantt */
+.gantt text { font-family: var(--font); }
+.gantt .band0 { fill: var(--panel-2); } .gantt .band1 { fill: var(--bg); }
+.gantt .gstep { font-size: 12.5px; font-weight: 700; fill: var(--ink); }
+.gantt .dur, .gantt .tick, .gantt .end { font-size: 11.5px; fill: var(--dim); font-variant-numeric: tabular-nums; }
+.gantt .lane { font-size: 13px; font-weight: 700; fill: var(--ink); }
+.gantt .grid { stroke: var(--line-2); stroke-width: 1; }
+.gantt .track { stroke: var(--line); stroke-width: 1; }
+.gantt .axis { stroke: var(--faint); stroke-width: 1; }
+.gantt .bar.g0 { fill: var(--g0); } .gantt .bar.g1 { fill: var(--g1); } .gantt .bar.cpu { fill: var(--cpu); }
+.gantt .barlabel { font-size: 12px; font-weight: 700; fill: var(--panel); }
+
+/* table */
+.table { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; }
+table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+thead th { font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); background: var(--panel-2); }
+tbody th { font-weight: 700; white-space: nowrap; }
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+td .n { font-weight: 750; font-variant-numeric: tabular-nums; }
+td .dim { color: var(--faint); }
+tfoot td, tfoot th { background: var(--panel-2); font-weight: 750; border-bottom: 0; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.note { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.note h3 { margin: 0 0 4px; font-size: 15px; }
+.note p { font-size: 14px; color: var(--dim); }
+@media (max-width: 560px) { body { padding-block: 28px 56px; } main { gap: 44px; } .tally div { min-width: 0; flex: 1 1 40%; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main>
+  <header>
+    <p class="eyebrow">Hankify · how it works</p>
+    <h1>Hankify architecture</h1>
+    <p class="lede">One web server, three tabs, and a set of long-running worker processes that keep their models loaded on your GPUs. This page shows what talks to what, which models run in each step, and where the time goes.</p>
+  </header>
+
+  <section aria-labelledby="sys-h">
+    <h2 id="sys-h">The system</h2>
+    <p class="intro">The server never runs a model itself. It hands each step to a worker that already has its models in GPU memory, one step per card at a time, and the workers pass audio to each other as files in the cache.</p>
+    <figure>
+      <div class="scroll"><svg class="sys" viewBox="0 0 1000 704" role="img" aria-label="Hankify system map: the browser talks to the Hankify Web server over HTTP; the server queues Songs and Microphone jobs and runs Studio projects; a GPU scheduler hands each step to a persistent worker process on GPU 0, GPU 1 or the CPU; workers exchange float32 audio files through the disk cache.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+<rect x="24" y="20" width="652" height="84" rx="12" class="frame"/>
+<text x="40" y="44" class="bt">Your browser</text><text x="140" y="44" class="bd">phone or computer, any of the three tabs</text>
+<rect x="40" y="58" width="112" height="32" rx="16" class="pill"/><text x="96.0" y="79" class="pt" text-anchor="middle">Songs</text>
+<rect x="164" y="58" width="140" height="32" rx="16" class="pill"/><text x="234.0" y="79" class="pt" text-anchor="middle">Microphone</text>
+<rect x="316" y="58" width="344" height="32" rx="16" class="pill hot"/><text x="488.0" y="79" class="pt" text-anchor="middle">Studio · mixer plays every stem in sync</text>
+<rect x="712" y="20" width="264" height="84" rx="10" class="frame"/>
+<text x="726" y="44" class="bt">YouTube and other sites</text>
+<text x="726" y="62" class="bs">yt-dlp takes the best m4a stream</text>
+<text x="726" y="78" class="bd">saved as served, no re-encode</text>
+<line x1="350" y1="104" x2="350" y2="148" class="flow" marker-end="url(#ah)"/><text x="360" y="131" class="lbl">HTTPS :7860 · uploads, links, JSON</text>
+<line x1="844" y1="104" x2="844" y2="148" class="flow" marker-end="url(#ah)"/><text x="854" y="131" class="lbl">audio</text>
+<rect x="24" y="150" width="952" height="152" rx="14" class="frame server"/>
+<text x="40" y="174" class="bt">Hankify Web server</text><text x="194" y="174" class="bd mono">webui/server.py · one process, no inference of its own</text>
+<rect x="40" y="188" width="300" height="100" rx="10" class="inner"/>
+<text x="54" y="212" class="bt">Job queue</text>
+<text x="54" y="230" class="bs">Songs and Microphone tabs</text>
+<text x="54" y="246" class="bd">starts one pipeline per job</text>
+<text x="54" y="262" class="bd">and waits for its GPU slot</text>
+<rect x="356" y="188" width="388" height="100" rx="10" class="inner hot"/>
+<text x="370" y="212" class="bt">Studio projects</text>
+<text x="370" y="230" class="bs">8 steps, each cached by content hash</text>
+<text x="370" y="246" class="bd">runs independent steps side by side</text>
+<text x="370" y="262" class="bd">change the voice: only 3 steps re-run</text>
+<rect x="760" y="188" width="200" height="100" rx="10" class="inner"/>
+<text x="774" y="212" class="bt">GPU scheduler</text>
+<text x="774" y="230" class="bs">one step per card at a time</text>
+<text x="774" y="246" class="bd">least busy card first</text>
+<text x="774" y="262" class="bd">keeps VRAM free on each</text>
+<line x1="744" y1="238" x2="758" y2="238" class="flow" marker-end="url(#ah)"/>
+<path d="M860,288 L860,332" class="flow"/>
+<path d="M112,332 L888,332" class="flow"/>
+<line x1="112" y1="332" x2="112" y2="358" class="flow" marker-end="url(#ah)"/>
+<line x1="500" y1="332" x2="500" y2="358" class="flow" marker-end="url(#ah)"/>
+<line x1="694" y1="332" x2="694" y2="358" class="flow" marker-end="url(#ah)"/>
+<line x1="888" y1="332" x2="888" y2="358" class="flow" marker-end="url(#ah)"/>
+<circle cx="860" cy="332" r="3.5" class="dot"/>
+<text x="540" y="324" class="lbl" text-anchor="middle">each step: a JSON line in, progress and result back</text>
+<line x1="306" y1="288" x2="306" y2="358" class="cut"/>
+<line x1="306" y1="288" x2="306" y2="358" class="flow" marker-end="url(#ah)"/>
+<text x="314" y="312" class="lbl">per job</text>
+<rect x="24" y="360" width="176" height="92" rx="10" class="w g0"/>
+<text x="38" y="384" class="bt">Separation worker</text>
+<text x="38" y="402" class="bs">on GPU 0</text>
+<text x="38" y="418" class="bd">RoFormer models stay</text>
+<text x="38" y="434" class="bd">loaded between steps</text>
+<rect x="218" y="360" width="176" height="92" rx="10" class="w g1"/>
+<text x="232" y="384" class="bt">Song pipeline</text>
+<text x="232" y="402" class="bs">on GPU 1, per job</text>
+<text x="232" y="418" class="bd">MDX23C split + RVC</text>
+<text x="232" y="434" class="bd">(Microphone: RVC only)</text>
+<rect x="412" y="360" width="176" height="92" rx="10" class="w g1"/>
+<text x="426" y="384" class="bt">Separation worker</text>
+<text x="426" y="402" class="bs">on GPU 1</text>
+<text x="426" y="418" class="bd">RoFormer models stay</text>
+<text x="426" y="434" class="bd">loaded between steps</text>
+<rect x="606" y="360" width="176" height="92" rx="10" class="w g1"/>
+<text x="620" y="384" class="bt">RVC worker</text>
+<text x="620" y="402" class="bs">on GPU 1</text>
+<text x="620" y="418" class="bd">your voice, HuBERT and</text>
+<text x="620" y="434" class="bd">RMVPE stay loaded</text>
+<rect x="800" y="360" width="176" height="92" rx="10" class="w cpu"/>
+<text x="814" y="384" class="bt">CPU worker</text>
+<text x="814" y="402" class="bs">no GPU</text>
+<text x="814" y="418" class="bd">align, mix, master,</text>
+<text x="814" y="434" class="bd">WAV · FLAC · MP3</text>
+<line x1="112" y1="452" x2="112" y2="508" class="hw-link g0"/>
+<line x1="306" y1="452" x2="306" y2="508" class="hw-link g1"/>
+<line x1="500" y1="452" x2="500" y2="508" class="hw-link g1"/>
+<line x1="694" y1="452" x2="694" y2="508" class="hw-link g1"/>
+<line x1="888" y1="452" x2="888" y2="508" class="hw-link cpu"/>
+<rect x="24" y="510" width="176" height="84" rx="10" class="hw g0"/>
+<text x="38" y="534" class="bt">GPU 0</text>
+<text x="38" y="552" class="bs">may drive a display</text>
+<text x="38" y="568" class="bd">3 GB always kept free</text>
+<text x="38" y="584" class="bd">if it does</text>
+<rect x="218" y="510" width="564" height="84" rx="10" class="hw g1"/>
+<text x="232" y="534" class="bt">GPU 1</text>
+<text x="232" y="552" class="bs">1.5 GB always kept free for other programs</text>
+<text x="232" y="568" class="bd">Hankify jobs and Studio steps take turns</text>
+<text x="232" y="584" class="bd">idle workers give their memory back after 10 minutes</text>
+<rect x="800" y="510" width="176" height="84" rx="10" class="hw cpu"/>
+<text x="814" y="534" class="bt">CPU</text>
+<text x="814" y="552" class="bs">no GPU needed</text>
+<text x="814" y="568" class="bd">mixing and mastering</text>
+<text x="814" y="584" class="bd">never wait for a GPU</text>
+<line x1="209" y1="452" x2="209" y2="618" class="data"/><line x1="791" y1="452" x2="791" y2="618" class="data"/>
+<text x="216" y="610" class="lbl">float32 WAV files</text>
+<rect x="24" y="620" width="952" height="66" rx="12" class="frame disk"/>
+<text x="40" y="645" class="bt">Disk</text>
+<text x="110" y="645" class="bs">Song cache</text><text x="110" y="664" class="bd">every step's output, keyed by content</text>
+<text x="420" y="645" class="bs">Separation models</text><text x="420" y="664" class="bd">20 in the registry, SHA-256 checked</text>
+<text x="730" y="645" class="bs">RVC voices</text><text x="730" y="664" class="bd">7 voices: .pth model + .index</text>
+</svg></div>
+      <figcaption>Each worker is a separate process pinned to one card, so models load once and stay loaded. The Songs tab still runs its original pipeline as a process per job, and it takes turns on GPU 1 with Studio steps through the same scheduler. Colors mark where work runs: amber for GPU 0, teal for GPU 1, violet for the CPU.</figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="pipe-h">
+    <h2 id="pipe-h">A Studio project, step by step</h2>
+    <p class="intro">Pick a quality preset and a stem count to see exactly which models run. The two models of an ensemble run at the same time, one on each card. Then pick a change to see which steps redo their work and which reuse the cache.</p>
+    <div class="controls">
+      <label class="ctl"><span>Quality</span><div class="seg" id="q" role="group" aria-label="Quality preset"></div></label>
+      <label class="ctl"><span>Stems</span><div class="seg" id="st" role="group" aria-label="Stem count"></div></label>
+      <label class="ctl"><span>If you change</span><div class="seg" id="ch" role="group" aria-label="What you change"></div></label>
+    </div>
+    <div class="tally" id="tally"></div>
+    <ol class="steps" id="steps"></ol>
+  </section>
+
+  <section aria-labelledby="time-h">
+    <h2 id="time-h">Where the time goes</h2>
+    <p class="intro">A measured run on two RTX 3090s: a 5:14 song, Maximum quality, 4 stems, from start to finished master in 4 minutes 20 seconds.</p>
+    <figure>
+      <div class="scroll"><svg class="gantt" viewBox="0 0 1000 262" role="img" aria-label="Timeline of a Maximum-quality run on a 5 minute 14 second song: the two vocal models run side by side on GPU 0 and GPU 1 for about 65 seconds, the instrument split, karaoke, dereverb and RVC follow on the GPUs, and mixing and mastering finish on the CPU at 4 minutes 20 seconds.">
+<rect x="104.3" y="18" width="236.1" height="40" class="band0"/>
+<line x1="104.3" y1="18" x2="104.3" y2="222" class="grid"/>
+<text x="222.4" y="35" class="gstep" text-anchor="middle">Separate</text>
+<text x="222.4" y="50" class="dur" text-anchor="middle">70 s</text>
+<rect x="340.5" y="18" width="127.6" height="40" class="band1"/>
+<line x1="340.5" y1="18" x2="340.5" y2="222" class="grid"/>
+<text x="404.3" y="35" class="gstep" text-anchor="middle">Instruments</text>
+<text x="404.3" y="50" class="dur" text-anchor="middle">38 s</text>
+<rect x="468.1" y="18" width="151.1" height="40" class="band0"/>
+<line x1="468.1" y1="18" x2="468.1" y2="222" class="grid"/>
+<text x="543.7" y="35" class="gstep" text-anchor="middle">Lead / backing</text>
+<text x="543.7" y="50" class="dur" text-anchor="middle">45 s</text>
+<rect x="619.2" y="18" width="106.8" height="40" class="band1"/>
+<line x1="619.2" y1="18" x2="619.2" y2="222" class="grid"/>
+<text x="672.6" y="35" class="gstep" text-anchor="middle">Clean up</text>
+<text x="672.6" y="50" class="dur" text-anchor="middle">32 s</text>
+<rect x="726.0" y="18" width="119.6" height="40" class="band0"/>
+<line x1="726.0" y1="18" x2="726.0" y2="222" class="grid"/>
+<text x="785.8" y="35" class="gstep" text-anchor="middle">Convert</text>
+<text x="785.8" y="50" class="dur" text-anchor="middle">36 s</text>
+<rect x="845.6" y="18" width="84.0" height="40" class="band1"/>
+<line x1="845.6" y1="18" x2="845.6" y2="222" class="grid"/>
+<text x="887.6" y="35" class="gstep" text-anchor="middle">Mix</text>
+<text x="887.6" y="50" class="dur" text-anchor="middle">25 s</text>
+<rect x="929.6" y="18" width="48.7" height="40" class="band0"/>
+<line x1="929.6" y1="18" x2="929.6" y2="222" class="grid"/>
+<text x="953.9" y="35" class="gstep" text-anchor="middle">Master</text>
+<text x="953.9" y="50" class="dur" text-anchor="middle">14 s</text>
+<line x1="978.3" y1="18" x2="978.3" y2="222" class="grid"/>
+<text x="92" y="107.0" class="lane" text-anchor="end">GPU 0</text>
+<line x1="104" y1="103.0" x2="984" y2="103.0" class="track"/>
+<rect x="104.3" y="90" width="218.3" height="26" rx="4" class="bar g0"><title>Leap: 65.0 s</title></rect>
+<text x="111.3" y="107.0" class="barlabel g0">Leap</text>
+<rect x="468.1" y="90" width="142.7" height="26" rx="4" class="bar g0"><title>karaoke: 42.5 s</title></rect>
+<text x="475.1" y="107.0" class="barlabel g0">karaoke</text>
+<text x="92" y="157.0" class="lane" text-anchor="end">GPU 1</text>
+<line x1="104" y1="153.0" x2="984" y2="153.0" class="track"/>
+<rect x="104.3" y="140" width="203.5" height="26" rx="4" class="bar g1"><title>Leap Xe: 60.6 s</title></rect>
+<text x="111.3" y="157.0" class="barlabel g1">Leap Xe</text>
+<rect x="340.5" y="140" width="127.6" height="26" rx="4" class="bar g1"><title>BS-RoFormer SW: 38.0 s</title></rect>
+<text x="347.5" y="157.0" class="barlabel g1">BS-RoFormer SW</text>
+<rect x="468.1" y="140" width="110.8" height="26" rx="4" class="bar g1"><title>karaoke: 33.0 s</title></rect>
+<text x="475.1" y="157.0" class="barlabel g1">karaoke</text>
+<rect x="619.2" y="140" width="101.4" height="26" rx="4" class="bar g1"><title>dereverb: 30.2 s</title></rect>
+<text x="626.2" y="157.0" class="barlabel g1">dereverb</text>
+<rect x="726.0" y="140" width="100.8" height="26" rx="4" class="bar g1"><title>RVC (fp32): 30.0 s</title></rect>
+<text x="733.0" y="157.0" class="barlabel g1">RVC (fp32)</text>
+<text x="92" y="207.0" class="lane" text-anchor="end">CPU</text>
+<line x1="104" y1="203.0" x2="984" y2="203.0" class="track"/>
+<rect x="322.7" y="190" width="17.8" height="26" rx="4" class="bar cpu"><title>small step: 5.3 s</title></rect>
+<rect x="610.8" y="190" width="8.4" height="26" rx="4" class="bar cpu"><title>small step: 2.5 s</title></rect>
+<rect x="720.7" y="190" width="5.4" height="26" rx="4" class="bar cpu"><title>small step: 1.6 s</title></rect>
+<rect x="826.8" y="190" width="18.8" height="26" rx="4" class="bar cpu"><title>align: 5.6 s</title></rect>
+<rect x="845.6" y="190" width="51.4" height="26" rx="4" class="bar cpu"><title>vocal chain: 15.3 s</title></rect>
+<text x="852.6" y="207.0" class="barlabel cpu"></text>
+<rect x="897.0" y="190" width="32.6" height="26" rx="4" class="bar cpu"><title>mix: 9.7 s</title></rect>
+<rect x="929.6" y="190" width="38.3" height="26" rx="4" class="bar cpu"><title>master: 11.4 s</title></rect>
+<rect x="967.9" y="190" width="10.4" height="26" rx="4" class="bar cpu"><title>small step: 3.1 s</title></rect>
+<line x1="104.0" y1="226" x2="104.0" y2="232" class="axis"/>
+<text x="104.0" y="248" class="tick" text-anchor="middle">0:00</text>
+<line x1="204.8" y1="226" x2="204.8" y2="232" class="axis"/>
+<text x="204.8" y="248" class="tick" text-anchor="middle">0:30</text>
+<line x1="305.5" y1="226" x2="305.5" y2="232" class="axis"/>
+<text x="305.5" y="248" class="tick" text-anchor="middle">1:00</text>
+<line x1="406.3" y1="226" x2="406.3" y2="232" class="axis"/>
+<text x="406.3" y="248" class="tick" text-anchor="middle">1:30</text>
+<line x1="507.1" y1="226" x2="507.1" y2="232" class="axis"/>
+<text x="507.1" y="248" class="tick" text-anchor="middle">2:00</text>
+<line x1="607.8" y1="226" x2="607.8" y2="232" class="axis"/>
+<text x="607.8" y="248" class="tick" text-anchor="middle">2:30</text>
+<line x1="708.6" y1="226" x2="708.6" y2="232" class="axis"/>
+<text x="708.6" y="248" class="tick" text-anchor="middle">3:00</text>
+<line x1="809.3" y1="226" x2="809.3" y2="232" class="axis"/>
+<text x="809.3" y="248" class="tick" text-anchor="middle">3:30</text>
+<line x1="910.1" y1="226" x2="910.1" y2="232" class="axis"/>
+<text x="910.1" y="248" class="tick" text-anchor="middle">4:00</text>
+<line x1="104" y1="226" x2="984" y2="226" class="axis"/>
+<text x="974.3" y="14" class="end" text-anchor="end">done at 4:20</text>
+</svg></div>
+      <figcaption>Measured step times. The two vocal models ran side by side (Leap Xe 61 s on GPU 1, Leap 65 s on GPU 0), and so did the two karaoke models; the narrow CPU marks between them are the averaging. GPU 0 is slower here because it was also busy with other work. Everything after the voice conversion is CPU work, so changing effects re-renders in 15 to 40 seconds (measured) without touching a GPU.</figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="models-h">
+    <h2 id="models-h">Every model, and when it runs</h2>
+    <div class="table">
+      <table>
+        <thead><tr><th>Step</th><th>Fast</th><th>High quality</th><th>Maximum</th><th>Runs on</th></tr></thead>
+        <tbody>
+          <tr><th>Separate vocals</th><td>BS-RoFormer Leap</td><td>BS-RoFormer Leap Xe</td><td>Leap Xe + Leap, averaged</td><td>GPU, one model per card</td></tr>
+          <tr><th>Split instruments</th><td colspan="3">BS-RoFormer SW, only with 4 or 6 stems; it runs on the instrumental</td><td>GPU</td></tr>
+          <tr><th>Lead and backing</th><td class="dim">off</td><td>BS-RoFormer Karaoke (frazer &amp; becruily)</td><td>+ Mel-RoFormer Karaoke (becruily), averaged</td><td>GPU, on the full song</td></tr>
+          <tr><th>Clean up the lead</th><td class="dim">off</td><td class="dim">off</td><td>BS-RoFormer De-Reverb (anvuew)</td><td>GPU</td></tr>
+          <tr><th>Optional cleanup</th><td colspan="3">Your choice in any preset: bleed (Gabox Mel-RoFormer), reverb (anvuew) or reverb and echo (Sucial), noise (aufr33)</td><td>GPU</td></tr>
+          <tr><th>Convert the voice</th><td colspan="3">RVC: your voice model and its index, HuBERT/ContentVec for what is sung, RMVPE for pitch (full precision in Maximum)</td><td>GPU</td></tr>
+          <tr><th>Align, mix, master, export</th><td colspan="3">No models: signal processing and encoding</td><td>CPU</td></tr>
+        </tbody>
+        <tfoot><tr><th>Networks per song</th><td><span class="n">4</span> <span class="dim">(+1 with stems)</span></td><td><span class="n">5</span> <span class="dim">(+1)</span></td><td><span class="n">8</span> <span class="dim">(+1)</span></td><td></td></tr></tfoot>
+      </table>
+    </div>
+    <div class="notes">
+      <div class="note"><h3>Songs tab</h3><p>MDX23C InstVoc HQ separates the song, MDX-Net Karaoke 2 splits off backing vocals when you keep them, then RVC converts the voice. One process per song.</p></div>
+      <div class="note"><h3>Microphone tab</h3><p>No separation: your recording goes straight to RVC (voice, HuBERT, RMVPE), then levelling and MP3. A few seconds per take.</p></div>
+      <div class="note"><h3>Why Leap Xe</h3><p>The best single model of the 13 setups we measured on MUSDB18-HQ: 12.89 dB vocal SDR against 10.88 for the old Songs separator, and 19.02 against 15.51 dB on the instrumental.</p></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const P = {
+    fast: { label: "Fast", sep: ["BS-RoFormer Leap"], kar: [], clean: [], rvc32: false },
+    high: { label: "High quality", sep: ["BS-RoFormer Leap Xe"], kar: ["BS-RoFormer Karaoke"], clean: [], rvc32: false },
+    max:  { label: "Maximum", sep: ["BS-RoFormer Leap Xe", "BS-RoFormer Leap"], kar: ["BS-RoFormer Karaoke", "Mel-RoFormer Karaoke"], clean: ["BS-RoFormer De-Reverb"], rvc32: true },
+  };
+  // which steps redo their work after a change (everything downstream of the step whose inputs changed)
+  const CH = {
+    none: { label: "Nothing", from: null },
+    voice: { label: "Voice or pitch", from: "convert" },
+    fx: { label: "Effects or mixer", from: "mix" },
+    stems: { label: "Stem count", only: ["stems", "mix", "master"] },
+    quality: { label: "Quality", from: "separate" },
+  };
+  const ORDER = ["import", "separate", "stems", "split", "cleanup", "convert", "mix", "master", "export"];
+  const state = { q: "max", st: "4", ch: "none" };
+  try { Object.assign(state, JSON.parse(localStorage.getItem("hk-arch") || "{}")); } catch {}
+
+  function seg(id, opts, key) {
+    const box = document.getElementById(id);
+    box.replaceChildren(...opts.map(([v, l]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = l; b.setAttribute("aria-pressed", String(state[key] === v));
+      b.onclick = () => { state[key] = v; try { localStorage.setItem("hk-arch", JSON.stringify(state)); } catch {} render(); };
+      return b;
+    }));
+  }
+  const chip = (t, note, par) => `<span class="chip${par ? " par" : ""}">${t}${note ? ` <small>${note}</small>` : ""}</span>`;
+
+  function render() {
+    seg("q", [["fast", "Fast"], ["high", "High"], ["max", "Maximum"]], "q");
+    seg("st", [["2", "2"], ["4", "4"], ["6", "6"]], "st");
+    seg("ch", Object.entries(CH).map(([k, v]) => [k, v.label]), "ch");
+    const p = P[state.q], stems = state.st !== "2", par = p.sep.length > 1;
+    const steps = [
+      { id: "import", name: "Import", where: "cpu", on: true, text: "A link goes through yt-dlp (best m4a, as served) or your file is used as is; ffmpeg decodes it once to 32-bit float at the song's own sample rate.", models: [] },
+      { id: "separate", name: "Separate vocals", where: "gpu", on: true,
+        text: par ? "Both models run at once, one on each card, and their vocals are averaged. Instrumental = song minus vocals, so nothing is lost between the two." : "Instrumental = song minus vocals, so the two always add back up to the song.",
+        models: p.sep.map((m, i) => chip(m, par ? (i ? "GPU 0" : "GPU 1") : "", par)) },
+      { id: "stems", name: "Split instruments", where: "gpu", on: stems,
+        text: stems ? `Runs on the instrumental (cleaner than the full mix), giving ${state.st === "6" ? "drums, bass, guitar, piano and other" : "drums, bass and other; guitar and piano are folded into other"}. Whatever it misses goes into other.` : "Off: 2 stems keeps the instrumental whole.",
+        models: stems ? [chip("BS-RoFormer SW", "6 outputs")] : [] },
+      { id: "split", name: "Lead and backing", where: "gpu", on: p.kar.length > 0,
+        text: p.kar.length ? "Karaoke models run on the full song, which is what they are trained on; backing = all vocals minus the lead." : "Off in Fast: the whole vocal is converted.",
+        models: p.kar.map(m => chip(m, p.kar.length > 1 ? "one per card" : "", p.kar.length > 1)) },
+      { id: "cleanup", name: "Clean up the lead", where: "gpu", on: p.clean.length > 0,
+        text: p.clean.length ? "Reverb comes off before conversion, because RVC converts a dry voice more cleanly. What was removed is kept as its own track." : "Off by default; bleed, reverb and noise removal can be switched on in any preset.",
+        models: p.clean.map(m => chip(m)) },
+      { id: "convert", name: "Convert the voice", where: "gpu", on: true,
+        text: "RVC keeps the timing, melody and dynamics and swaps the timbre. Then the result is lined up with the original lead to the sample (it arrives a few milliseconds late).",
+        models: [chip("your voice", ".pth + .index"), chip("HuBERT / ContentVec", "what is sung"), chip("RMVPE", "pitch")].concat(p.rvc32 ? [chip("full precision")] : []) },
+      { id: "mix", name: "Mix", where: "cpu", on: true, text: "Level matched to the original singer, EQ, de-esser, compressor, pan, reverb and delay, plus your fader moves.", models: [] },
+      { id: "master", name: "Master", where: "cpu", on: true, text: "Loudness matched to the original song, then a true-peak limiter at −1 dBTP.", models: [] },
+      { id: "export", name: "Export", where: "cpu", on: true, text: "WAV or FLAC (lossless, the song's own rate), MP3 320 kbps for sharing, and a zip of every stem.", models: [] },
+    ];
+    const c = CH[state.ch];
+    const rerun = id => c.only ? c.only.includes(id) : c.from ? ORDER.indexOf(id) >= ORDER.indexOf(c.from) && id !== "export" : false;
+    let n = 1, sepCount = 0;
+    const ol = document.getElementById("steps");
+    ol.replaceChildren(...steps.map(s => {
+      const li = document.createElement("li");
+      const changing = state.ch !== "none";
+      const re = changing && s.on && rerun(s.id);
+      li.className = "step " + (s.on ? "on" : "off") + (changing && s.on ? (re ? " rerun" : " reuse") : "");
+      if (s.on && s.where === "gpu" && s.id !== "convert") sepCount += s.models.length;
+      const tag = !s.on ? "skipped" : changing ? (re ? "re-runs" : (s.id === "export" ? "" : "reused from cache")) : "";
+      li.innerHTML = `<div class="rail"><span class="node">${s.on ? n++ : "–"}</span><i></i></div>
+        <div class="card"><h3>${s.name}<span class="where ${s.where}">${s.where === "gpu" ? "GPU" : "CPU"}</span><span class="state">${tag}</span></h3>
+        <p>${s.text}</p>${s.models.length ? `<div class="models">${s.models.join("")}</div>` : ""}</div>`;
+      return li;
+    }));
+    const rv = 3;
+    document.getElementById("tally").innerHTML =
+      `<div><b>${sepCount}</b><small>separation model${sepCount === 1 ? "" : "s"}</small></div>` +
+      `<div><b>${rv}</b><small>RVC networks (voice, HuBERT, RMVPE)</small></div>` +
+      `<div><b>${sepCount + rv}</b><small>networks for this song</small></div>` +
+      `<div><b>${par ? "2" : "1"}</b><small>GPUs working at once at the peak</small></div>`;
+  }
+  render();
+})();
+</script>

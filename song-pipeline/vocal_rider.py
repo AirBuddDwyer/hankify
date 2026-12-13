@@ -20,6 +20,17 @@ import soundfile as sf
 HOP_S = 0.01
 
 
+def _mean_square(x, kernel):
+    """x**2 smoothed by kernel, same length as x. FFT convolution when scipy is there: the plain
+    np.convolve of a 0.3 s window over a whole song takes minutes, this takes a second, same numbers."""
+    sq = x.astype(np.float64) ** 2
+    try:
+        from scipy.signal import fftconvolve
+    except ImportError:
+        return np.convolve(sq, kernel, mode="same")
+    return np.maximum(fftconvolve(sq, kernel, mode="same"), 0.0)
+
+
 def _smooth(desired, attack_s, release_s, relax_s, voiced):
     """Asymmetric one-pole smoothing of the gain curve (dB), hop rate. Gain relaxes to 0 when unvoiced."""
     a_att = np.exp(-HOP_S / attack_s)
@@ -45,7 +56,7 @@ def ride(x, sr, up_db=6.0, down_db=8.0, strength=1.0, target_db=None, window_s=0
     win = max(hop, int(sr * window_s)) | 1
     kernel = np.hanning(win)
     kernel /= kernel.sum()
-    env = np.sqrt(np.convolve(mono.astype(np.float64) ** 2, kernel, mode="same"))
+    env = np.sqrt(_mean_square(mono, kernel))
     level = 20 * np.log10(env[::hop] + 1e-9)
     if level.max() < -80:
         return x, {"voiced": 0.0}
@@ -55,8 +66,7 @@ def ride(x, sr, up_db=6.0, down_db=8.0, strength=1.0, target_db=None, window_s=0
     g = _smooth(desired, attack_s, release_s, relax_s, voiced)
     gain = 10 ** (np.interp(np.arange(len(mono)), np.arange(len(g)) * hop, g) / 20)
     y = x * (gain if x.ndim == 1 else gain[:, None])
-    after = 20 * np.log10(np.sqrt(np.convolve((y if y.ndim == 1 else y.mean(axis=1)).astype(np.float64) ** 2,
-                                                 kernel, mode="same"))[::hop] + 1e-9)
+    after = 20 * np.log10(np.sqrt(_mean_square(y if y.ndim == 1 else y.mean(axis=1), kernel))[::hop] + 1e-9)
     stats = {"voiced": float(voiced.mean()), "target_db": tgt,
              "std_before": float(level[voiced].std()), "std_after": float(after[voiced].std()),
              "gain_min": float(g.min()), "gain_max": float(g.max())}

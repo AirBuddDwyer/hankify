@@ -1,0 +1,18 @@
+# Hankify Web as a systemd user service (starts at boot when lingering is on: loginctl enable-linger $USER).
+#   mkdir -p ~/.config/systemd/user
+#   sed "s|@REPO@|$PWD|g" linux/hankify-web.service > ~/.config/systemd/user/hankify-web.service
+#   systemctl --user daemon-reload && systemctl --user enable --now hankify-web
+[Unit]
+Description=Hankify Web (voice-cover web UI on port 7860)
+After=network-online.target
+
+[Service]
+ExecStart=@REPO@/run_webui.sh
+WorkingDirectory=@REPO@
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

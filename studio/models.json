@@ -1,0 +1,838 @@
+{
+ "_comment": "Separation model registry. Add a model by dropping another JSON file with {\"models\": [...]} into <studio models dir>/registry.d/ (same fields as here); no code change needed. 'outputs' null = read from the model's config (training.instruments). 'target' = the stem the model is trained for; the rest of the input is derived as input - target so stems always add back to the input. Benchmarks are copied from their source with the retrieval date; our own measurements are written next to the models by studio/bench.py.",
+ "version": 1,
+ "models": [
+  {
+   "id": "bs_leap_xe_vocals",
+   "name": "BS-RoFormer Leap Xe (vocals)",
+   "author": "unwa (pcunwa)",
+   "architecture": "bs_roformer",
+   "task": "vocals",
+   "outputs": [
+    "vocals",
+    "other"
+   ],
+   "target": "vocals",
+   "files": [
+    {
+     "name": "bs_leap_xe_voc.ckpt",
+     "urls": [
+      "https://huggingface.co/pcunwa/BS-Roformer-Leap/resolve/main/Xe/bs_leap_xe_voc.ckpt"
+     ],
+     "sha256": "b739c1d2d87a81cd3dd3844ed9ad0bd678708c7a0a761a03a1aaff9af79a096d"
+    },
+    {
+     "name": "leap_xe_config_voc.yaml",
+     "urls": [
+      "https://huggingface.co/pcunwa/BS-Roformer-Leap/resolve/main/Xe/leap_xe_config_voc.yaml"
+     ],
+     "sha256": null
+    }
+   ],
+   "checkpoint": "bs_leap_xe_voc.ckpt",
+   "config": "leap_xe_config_voc.yaml",
+   "source": "https://huggingface.co/pcunwa/BS-Roformer-Leap",
+   "license": "not stated by the author (no license on the Hugging Face repo)",
+   "benchmarks": [
+    {
+     "dataset": "MVSep Multisong",
+     "metric": "SDR (dB)",
+     "source": "https://mvsep.com/quality_checker/multisong_leaderboard",
+     "entry": "bs_leap_xe_voc_unwa.ckpt (id 10411)",
+     "retrieved": "2026-12-13",
+     "vocals": 11.7615,
+     "instrumental": 18.0689
+    }
+   ],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "bs_leap_vocals",
+   "name": "BS-RoFormer Leap (vocals)",
+   "author": "unwa (pcunwa)",
+   "architecture": "bs_roformer",
+   "task": "vocals",
+   "outputs": [
+    "vocals",
+    "other"
+   ],
+   "target": "vocals",
+   "files": [
+    {
+     "name": "bs_roformer_leap_voc.ckpt",
+     "urls": [
+      "https://huggingface.co/pcunwa/BS-Roformer-Leap/resolve/main/bs_roformer_leap_voc.ckpt"
+     ],
+     "sha256": "8c0e4bfff6be150a12582a7c236379aa42102b7f43831900df5b2addf924da7c"
+    },
+    {
+     "name": "bs_leap_voc_conf.yaml",
+     "urls": [
+      "https://huggingface.co/pcunwa/BS-Roformer-Leap/resolve/main/bs_leap_voc_conf.yaml"
+     ],
+     "sha256": null
+    }
+   ],
+   "checkpoint": "bs_roformer_leap_voc.ckpt",
+   "config": "bs_leap_voc_conf.yaml",
+   "source": "https://huggingface.co/pcunwa/BS-Roformer-Leap",
+   "license": "not stated by the author (no license on the Hugging Face repo)",
+   "benchmarks": [
+    {
+     "dataset": "MVSep Multisong",
+     "metric": "SDR (dB)",
+     "source": "https://mvsep.com/quality_checker/multisong_leaderboard",
+     "entry": "BS-Roformer Leap by unwa (vocals), overlap 2 (id 10846)",
+     "retrieved": "2026-12-13",
+     "vocals": 11.792,
+     "instrumental": 18.0995
+    },
+    {
+     "dataset": "MVSep Multisong",
+     "metric": "SDR (dB)",
+     "source": "https://mvsep.com/quality_checker/multisong_leaderboard",
+     "entry": "bs_leap_voc_unwa.ckpt (id rank 40)",
+     "retrieved": "2026-12-13",
+     "vocals": 11.7243,
+     "instrumental": 18.0317
+    }
+   ],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "mbr_deux_becruily",
+   "name": "Mel-RoFormer deux (vocals + instrumental)",
+   "author": "becruily",
+   "architecture": "mel_band_roformer",
+   "task": "vocals",
+   "outputs": null,
+   "target": "vocals",
+   "files": [
+    {
+     "name": "becruily_deux.ckpt",
+     "urls": [
+      "https://huggingface.co/becruily/mel-band-roformer-deux/resolve/main/becruily_deux.ckpt"
+     ],
+     "sha256": "10255c02295bf3e3865d4ee50ff752d7b19b124ed5fd93b147babc4333eda3aa"
+    },
+    {
+     "name": "config_deux_becruily.yaml",
+     "urls": [
+      "https://huggingface.co/becruily/mel-band-roformer-deux/resolve/main/config_deux_becruily.yaml"
+     ],
+     "sha256": null
+    }
+   ],
+   "checkpoint": "becruily_deux.ckpt",
+   "config": "config_deux_becruily.yaml",
+   "source": "https://huggingface.co/becruily/mel-band-roformer-deux",
+   "license": "CC BY-NC 4.0 (non-commercial use only)",
+   "benchmarks": [
+    {
+     "dataset": "MVSep Multisong",
+     "metric": "SDR (dB)",
+     "source": "https://mvsep.com/quality_checker/multisong_leaderboard",
+     "entry": "mbr_deux_becruily.ckpt (id 10583)",
+     "retrieved": "2026-12-13",
+     "vocals": 11.3596,
+     "instrumental": 17.5161
+    }
+   ],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "bs_resurrection_vocals",
+   "name": "BS-RoFormer Resurrection (vocals)",
+   "author": "unwa (pcunwa)",
+   "architecture": "bs_roformer",
+   "task": "vocals",
+   "outputs": null,
+   "target": "vocals",
+   "files": [
+    {
+     "name": "BS-Roformer-Resurrection.ckpt",
+     "urls": [
+      "https://huggingface.co/pcunwa/BS-Roformer-Resurrection/resolve/main/BS-Roformer-Resurrection.ckpt"
+     ],
+     "sha256": "9dbfe5cb572e4ed32a15ec727d7bd06c8d7aba97509e6fda5bc008bb1e0b2dd5"
+    },
+    {
+     "name": "BS-Roformer-Resurrection-Config.yaml",
+     "urls": [
+      "https://huggingface.co/pcunwa/BS-Roformer-Resurrection/resolve/main/BS-Roformer-Resurrection-Config.yaml"
+     ],
+     "sha256": null
+    }
+   ],
+   "checkpoint": "BS-Roformer-Resurrection.ckpt",
+   "config": "BS-Roformer-Resurrection-Config.yaml",
+   "source": "https://huggingface.co/pcunwa/BS-Roformer-Resurrection",
+   "license": "not stated by the author (no license on the Hugging Face repo)",
+   "benchmarks": [
+    {
+     "dataset": "MVSep Multisong",
+     "metric": "SDR (dB)",
+     "source": "https://mvsep.com/quality_checker/multisong_leaderboard",
+     "entry": "bs_resurrection_unwa.ckpt (id 10437)",
+     "retrieved": "2026-12-13",
+     "vocals": 11.3362,
+     "instrumental": 17.6434
+    }
+   ],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "mbr_big_beta6x",
+   "name": "Mel-RoFormer Big Beta 6X (vocals)",
+   "author": "unwa",
+   "architecture": "mel_band_roformer",
+   "task": "vocals",
+   "outputs": null,
+   "target": "vocals",
+   "files": [
+    {
+     "name": "melband_roformer_big_beta6x.ckpt",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/melband_roformer_big_beta6x.ckpt",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/melband_roformer_big_beta6x.ckpt"
+     ],
+     "sha256": "e16d702f4e20f13d60b293541c1dea75cb4414a5846b36780e28ef70352a4e5c"
+    },
+    {
+     "name": "config_melbandroformer_big_beta6x.yaml",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/config_melbandroformer_big_beta6x.yaml",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/config_melbandroformer_big_beta6x.yaml"
+     ],
+     "sha256": "42a037e9d80dc1dbc91005047cd20f4afe7c1267163fc878a9fbaf6be21959f3"
+    }
+   ],
+   "checkpoint": "melband_roformer_big_beta6x.ckpt",
+   "config": "config_melbandroformer_big_beta6x.yaml",
+   "source": "audio-separator 0.49.1 model list",
+   "license": "not stated by the author",
+   "benchmarks": [
+    {
+     "dataset": "MVSep Multisong",
+     "metric": "SDR (dB)",
+     "source": "https://mvsep.com/quality_checker/multisong_leaderboard",
+     "entry": "mbr_bigbeta6x_unwa.ckpt (id 10582)",
+     "retrieved": "2026-12-13",
+     "vocals": 11.1148,
+     "instrumental": 17.4223
+    }
+   ],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "mbr_vocals_fv4_gabox",
+   "name": "Mel-RoFormer Vocals FV4 (Gabox)",
+   "author": "Gabox",
+   "architecture": "mel_band_roformer",
+   "task": "vocals",
+   "outputs": null,
+   "target": "vocals",
+   "files": [
+    {
+     "name": "mel_band_roformer_vocals_fv4_gabox.ckpt",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/mel_band_roformer_vocals_fv4_gabox.ckpt",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/mel_band_roformer_vocals_fv4_gabox.ckpt"
+     ],
+     "sha256": "1a9657de5fd3ed87ad4fd1a9d2069743ecb33424836973ad0f3288e2a64e90bc"
+    },
+    {
+     "name": "config_mel_band_roformer_vocals_gabox.yaml",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/config_mel_band_roformer_vocals_gabox.yaml",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/config_mel_band_roformer_vocals_gabox.yaml"
+     ],
+     "sha256": "32419582fa8c313199ab49be8f5cb2b5e3860769ca045b4788a960d72140cd39"
+    }
+   ],
+   "checkpoint": "mel_band_roformer_vocals_fv4_gabox.ckpt",
+   "config": "config_mel_band_roformer_vocals_gabox.yaml",
+   "source": "audio-separator 0.49.1 model list (member of its vocal_rvc preset)",
+   "license": "not stated by the author",
+   "benchmarks": [],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "mbr_vocals_kim",
+   "name": "Mel-RoFormer Vocals (Kimberley Jensen)",
+   "author": "KimberleyJSN",
+   "architecture": "mel_band_roformer",
+   "task": "vocals",
+   "outputs": null,
+   "target": "vocals",
+   "files": [
+    {
+     "name": "vocals_mel_band_roformer.ckpt",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/vocals_mel_band_roformer.ckpt",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/vocals_mel_band_roformer.ckpt"
+     ],
+     "sha256": "87201f4d31afb5bc79993230fc49446918425574db48c01c405e44f365c7559e"
+    },
+    {
+     "name": "vocals_mel_band_roformer.yaml",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/vocals_mel_band_roformer.yaml",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/vocals_mel_band_roformer.yaml"
+     ],
+     "sha256": "b958b29c8f7195f0d86bee6759a33980db675c4ecaf2fcaa80fa125828e6cd38"
+    }
+   ],
+   "checkpoint": "vocals_mel_band_roformer.ckpt",
+   "config": "vocals_mel_band_roformer.yaml",
+   "source": "audio-separator 0.49.1 model list",
+   "license": "not stated by the author",
+   "benchmarks": [
+    {
+     "dataset": "MVSep Multisong",
+     "metric": "SDR (dB)",
+     "source": "https://mvsep.com/quality_checker/multisong_leaderboard",
+     "entry": "mbr_vocals_kim.ckpt (id 10600)",
+     "retrieved": "2026-12-13",
+     "vocals": 10.9774,
+     "instrumental": 17.2848
+    },
+    {
+     "dataset": "MVSep Multisong",
+     "metric": "SDR (dB)",
+     "source": "https://mvsep.com/quality_checker/multisong_leaderboard",
+     "entry": "Kim-MelBand-Roformer (id 7038)",
+     "retrieved": "2026-12-13",
+     "vocals": 11.0792,
+     "instrumental": 17.3866
+    }
+   ],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "bs_viperx_1297",
+   "name": "BS-RoFormer ViperX 1297 (ep 317)",
+   "author": "viperx",
+   "architecture": "bs_roformer",
+   "task": "vocals",
+   "outputs": null,
+   "target": "vocals",
+   "files": [
+    {
+     "name": "model_bs_roformer_ep_317_sdr_12.9755.ckpt",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/model_bs_roformer_ep_317_sdr_12.9755.ckpt",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/model_bs_roformer_ep_317_sdr_12.9755.ckpt"
+     ],
+     "sha256": "5b84f37e8d444c8cb30c79d77f613a41c05868ff9c9ac6c7049c00aefae115aa"
+    },
+    {
+     "name": "model_bs_roformer_ep_317_sdr_12.9755.yaml",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/model_bs_roformer_ep_317_sdr_12.9755.yaml",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/model_bs_roformer_ep_317_sdr_12.9755.yaml"
+     ],
+     "sha256": "2bfdd16c656bd9519aba757cc4f8834b7ede675eb1e00ec4772d74ae1c41af7f"
+    }
+   ],
+   "checkpoint": "model_bs_roformer_ep_317_sdr_12.9755.ckpt",
+   "config": "model_bs_roformer_ep_317_sdr_12.9755.yaml",
+   "source": "audio-separator 0.49.1 model list",
+   "license": "not stated by the author",
+   "benchmarks": [
+    {
+     "dataset": "MVSep Multisong",
+     "metric": "SDR (dB)",
+     "source": "https://mvsep.com/quality_checker/multisong_leaderboard",
+     "entry": "bs_vocals_1297_viperx.ckpt (id 10617)",
+     "retrieved": "2026-12-13",
+     "vocals": 10.9343,
+     "instrumental": 17.2418
+    }
+   ],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "bs_viperx_1296",
+   "name": "BS-RoFormer ViperX 1296 (ep 368)",
+   "author": "viperx",
+   "architecture": "bs_roformer",
+   "task": "vocals",
+   "outputs": null,
+   "target": "vocals",
+   "files": [
+    {
+     "name": "model_bs_roformer_ep_368_sdr_12.9628.ckpt",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/model_bs_roformer_ep_368_sdr_12.9628.ckpt",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/model_bs_roformer_ep_368_sdr_12.9628.ckpt"
+     ],
+     "sha256": "f6c94864adfb73bbb0ca58ec14d58dd0b364549e9fb61433ae51916f3e2f8d0b"
+    },
+    {
+     "name": "model_bs_roformer_ep_368_sdr_12.9628.yaml",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/model_bs_roformer_ep_368_sdr_12.9628.yaml",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/model_bs_roformer_ep_368_sdr_12.9628.yaml"
+     ],
+     "sha256": "aea599b3f9bd4892a9c6bf5ac7c44787d3c99f717903d16054702665d477c86b"
+    }
+   ],
+   "checkpoint": "model_bs_roformer_ep_368_sdr_12.9628.ckpt",
+   "config": "model_bs_roformer_ep_368_sdr_12.9628.yaml",
+   "source": "audio-separator 0.49.1 model list",
+   "license": "not stated by the author",
+   "benchmarks": [],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "bs_roformer_sw",
+   "name": "BS-RoFormer SW (6 stems)",
+   "author": "jarredou (SW)",
+   "architecture": "bs_roformer",
+   "task": "multistem",
+   "outputs": null,
+   "target": null,
+   "files": [
+    {
+     "name": "BS-Roformer-SW.ckpt",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/BS-Roformer-SW.ckpt",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/BS-Roformer-SW.ckpt"
+     ],
+     "sha256": "24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e"
+    },
+    {
+     "name": "BS-Roformer-SW.yaml",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/BS-Roformer-SW.yaml",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/BS-Roformer-SW.yaml"
+     ],
+     "sha256": "b558996f1e25eb48798bd6502505a5de94c4f966d6edfb1a0420f06cc40b501a"
+    }
+   ],
+   "checkpoint": "BS-Roformer-SW.ckpt",
+   "config": "BS-Roformer-SW.yaml",
+   "source": "audio-separator 0.49.1 model list",
+   "license": "not stated by the author",
+   "benchmarks": [
+    {
+     "dataset": "MVSep Multisong",
+     "metric": "SDR (dB)",
+     "source": "https://mvsep.com/quality_checker/multisong_leaderboard",
+     "entry": "BS Roformer SW (6 stems) (id 8374)",
+     "retrieved": "2026-12-13",
+     "vocals": 11.3019,
+     "instrumental": 17.5091,
+     "bass": 14.6235,
+     "drums": 14.1129,
+     "other": 8.7169
+    },
+    {
+     "dataset": "MVSep Multisong",
+     "metric": "SDR (dB)",
+     "source": "https://mvsep.com/en/algorithms (BS Roformer Multi)",
+     "retrieved": "2026-12-13",
+     "guitar": 9.05,
+     "piano": 7.83,
+     "note": "column mapping inferred from page text; bass/drums agree with the leaderboard entry"
+    }
+   ],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "mbr_karaoke_becruily",
+   "name": "Mel-RoFormer Karaoke (becruily)",
+   "author": "becruily",
+   "architecture": "mel_band_roformer",
+   "task": "karaoke",
+   "outputs": null,
+   "target": "vocals",
+   "files": [
+    {
+     "name": "mel_band_roformer_karaoke_becruily.ckpt",
+     "urls": [
+      "https://huggingface.co/becruily/mel-band-roformer-karaoke/resolve/main/mel_band_roformer_karaoke_becruily.ckpt"
+     ],
+     "sha256": "d3aa262ac01df870b9fc033e9c7b6cad33fe04fc9c148b6c40841326a515a0e0"
+    },
+    {
+     "name": "config_karaoke_becruily.yaml",
+     "urls": [
+      "https://huggingface.co/becruily/mel-band-roformer-karaoke/resolve/main/config_karaoke_becruily.yaml"
+     ],
+     "sha256": null
+    }
+   ],
+   "checkpoint": "mel_band_roformer_karaoke_becruily.ckpt",
+   "config": "config_karaoke_becruily.yaml",
+   "source": "https://huggingface.co/becruily/mel-band-roformer-karaoke",
+   "license": "not stated by the author",
+   "benchmarks": [],
+   "params": {
+    "overlap": 4,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "bs_karaoke_frazer_becruily",
+   "name": "BS-RoFormer Karaoke (frazer & becruily)",
+   "author": "frazer, becruily",
+   "architecture": "bs_roformer",
+   "task": "karaoke",
+   "outputs": null,
+   "target": "vocals",
+   "files": [
+    {
+     "name": "bs_roformer_karaoke_frazer_becruily.ckpt",
+     "urls": [
+      "https://huggingface.co/becruily/bs-roformer-karaoke/resolve/main/bs_roformer_karaoke_frazer_becruily.ckpt"
+     ],
+     "sha256": "eb90ee24c1154d83fbcfd27e96182f19e061557cc6e4746953125e08c29389f9"
+    },
+    {
+     "name": "config_karaoke_frazer_becruily.yaml",
+     "urls": [
+      "https://huggingface.co/becruily/bs-roformer-karaoke/resolve/main/config_karaoke_frazer_becruily.yaml"
+     ],
+     "sha256": null
+    }
+   ],
+   "checkpoint": "bs_roformer_karaoke_frazer_becruily.ckpt",
+   "config": "config_karaoke_frazer_becruily.yaml",
+   "source": "https://huggingface.co/becruily/bs-roformer-karaoke",
+   "license": "not stated by the author",
+   "benchmarks": [],
+   "params": {
+    "overlap": 4,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "mbr_karaoke_aufr33_viperx",
+   "name": "Mel-RoFormer Karaoke (aufr33 & viperx)",
+   "author": "aufr33, viperx",
+   "architecture": "mel_band_roformer",
+   "task": "karaoke",
+   "outputs": null,
+   "target": "vocals",
+   "files": [
+    {
+     "name": "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt"
+     ],
+     "sha256": "1de20d459332fe8869aeb01327a31df0032262706e1365114e852dc271779813"
+    },
+    {
+     "name": "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956_config.yaml",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956_config.yaml",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956_config.yaml"
+     ],
+     "sha256": "b35077d94861f068097cce1a5e54633c055e7dcc2613eade4e4dc7c7c9c3f48b"
+    }
+   ],
+   "checkpoint": "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt",
+   "config": "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956_config.yaml",
+   "source": "audio-separator 0.49.1 model list",
+   "license": "not stated by the author",
+   "benchmarks": [],
+   "params": {
+    "overlap": 4,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "bs_karaoke_anvuew",
+   "name": "BS-RoFormer Karaoke (anvuew)",
+   "author": "anvuew",
+   "architecture": "bs_roformer",
+   "task": "karaoke",
+   "outputs": null,
+   "target": "vocals",
+   "files": [
+    {
+     "name": "bs_roformer_karaoke_anvuew.ckpt",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/bs_roformer_karaoke_anvuew.ckpt",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/bs_roformer_karaoke_anvuew.ckpt"
+     ],
+     "sha256": "206d04757cb5f75ca3b55f8a0a48f5c26aa2351d4ff3c7adbfc9affa30ea3ae4"
+    },
+    {
+     "name": "config_bs_roformer_karaoke_anvuew.yaml",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/config_bs_roformer_karaoke_anvuew.yaml",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/config_bs_roformer_karaoke_anvuew.yaml"
+     ],
+     "sha256": "5cb3f127ecbc6a8e37f31ea7e05f60f360a44da43e857bde805b7b68558f6338"
+    }
+   ],
+   "checkpoint": "bs_roformer_karaoke_anvuew.ckpt",
+   "config": "config_bs_roformer_karaoke_anvuew.yaml",
+   "source": "audio-separator 0.49.1 model list",
+   "license": "not stated by the author",
+   "benchmarks": [],
+   "params": {
+    "overlap": 4,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "bs_dereverb_anvuew_22",
+   "name": "BS-RoFormer De-Reverb (anvuew, 22.50)",
+   "author": "anvuew",
+   "architecture": "bs_roformer",
+   "task": "dereverb",
+   "outputs": null,
+   "target": "noreverb",
+   "files": [
+    {
+     "name": "dereverb_bs_roformer_anvuew_sdr_22.5050.ckpt",
+     "urls": [
+      "https://huggingface.co/anvuew/dereverb_bs_roformer/resolve/main/dereverb_bs_roformer_anvuew_sdr_22.5050.ckpt"
+     ],
+     "sha256": "b4dfa4c4aa251c0afc303e5d512d904a1c2255e51d8d0dbfbddb18d740563d42"
+    },
+    {
+     "name": "config_dereverb_bs_roformer_anvuew.yaml",
+     "urls": [
+      "https://huggingface.co/anvuew/dereverb_bs_roformer/resolve/main/config.yaml"
+     ],
+     "sha256": null
+    }
+   ],
+   "checkpoint": "dereverb_bs_roformer_anvuew_sdr_22.5050.ckpt",
+   "config": "config_dereverb_bs_roformer_anvuew.yaml",
+   "source": "https://huggingface.co/anvuew/dereverb_bs_roformer",
+   "license": "GPL-3.0",
+   "benchmarks": [],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "mbr_dereverb_echo_v2_sucial",
+   "name": "Mel-RoFormer De-Reverb-Echo V2 (Sucial)",
+   "author": "Sucial",
+   "architecture": "mel_band_roformer",
+   "task": "dereverb",
+   "outputs": null,
+   "target": "dry",
+   "files": [
+    {
+     "name": "dereverb-echo_mel_band_roformer_sdr_13.4843_v2.ckpt",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/dereverb-echo_mel_band_roformer_sdr_13.4843_v2.ckpt",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/dereverb-echo_mel_band_roformer_sdr_13.4843_v2.ckpt"
+     ],
+     "sha256": "396432f5af25992fe82d0286634bd879027c073721db6ab10199e75459708b9f"
+    },
+    {
+     "name": "config_dereverb-echo_mel_band_roformer_sdr_13.4843_v2.yaml",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/config_dereverb-echo_mel_band_roformer_sdr_13.4843_v2.yaml",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/config_dereverb-echo_mel_band_roformer_sdr_13.4843_v2.yaml"
+     ],
+     "sha256": "9abd9b811b432beca3e6974a31eb3e9c2c72d3f4d7297473cce6a4721ba135c1"
+    }
+   ],
+   "checkpoint": "dereverb-echo_mel_band_roformer_sdr_13.4843_v2.ckpt",
+   "config": "config_dereverb-echo_mel_band_roformer_sdr_13.4843_v2.yaml",
+   "source": "audio-separator 0.49.1 model list",
+   "license": "not stated by the author",
+   "benchmarks": [],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "mbr_denoise_debleed_gabox",
+   "name": "Mel-RoFormer Denoise-Debleed (Gabox)",
+   "author": "Gabox",
+   "architecture": "mel_band_roformer",
+   "task": "debleed",
+   "outputs": null,
+   "target": null,
+   "files": [
+    {
+     "name": "mel_band_roformer_denoise_debleed_gabox.ckpt",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/mel_band_roformer_denoise_debleed_gabox.ckpt",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/mel_band_roformer_denoise_debleed_gabox.ckpt"
+     ],
+     "sha256": "91aa7a546ed2e93482e4629c982d35b0d258bb3de6eeab497fd91658cc86c7fd"
+    },
+    {
+     "name": "config_mel_band_roformer_instrumental_gabox.yaml",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/config_mel_band_roformer_instrumental_gabox.yaml",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/config_mel_band_roformer_instrumental_gabox.yaml"
+     ],
+     "sha256": "723af6755b5624be0a58351a13c930c472b51ef677cf2c7943394fefed7c3d4d"
+    }
+   ],
+   "checkpoint": "mel_band_roformer_denoise_debleed_gabox.ckpt",
+   "config": "config_mel_band_roformer_instrumental_gabox.yaml",
+   "source": "audio-separator 0.49.1 model list",
+   "license": "not stated by the author",
+   "benchmarks": [],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "mbr_denoise_aufr33",
+   "name": "Mel-RoFormer Denoise (aufr33)",
+   "author": "aufr33",
+   "architecture": "mel_band_roformer",
+   "task": "denoise",
+   "outputs": null,
+   "target": null,
+   "files": [
+    {
+     "name": "denoise_mel_band_roformer_aufr33_sdr_27.9959.ckpt",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/denoise_mel_band_roformer_aufr33_sdr_27.9959.ckpt",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/denoise_mel_band_roformer_aufr33_sdr_27.9959.ckpt"
+     ],
+     "sha256": "7c1c39191edc34e942ca7f2346ce6b6c0e1208a5f76349ffce6f696bd12910de"
+    },
+    {
+     "name": "denoise_mel_band_roformer_aufr33_sdr_27.9959_config.yaml",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/denoise_mel_band_roformer_aufr33_sdr_27.9959_config.yaml",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/denoise_mel_band_roformer_aufr33_sdr_27.9959_config.yaml"
+     ],
+     "sha256": "5d7d83b2e9d232da60941b717b0abdc345155d45cff3f79715cdb2790ba18c36"
+    }
+   ],
+   "checkpoint": "denoise_mel_band_roformer_aufr33_sdr_27.9959.ckpt",
+   "config": "denoise_mel_band_roformer_aufr33_sdr_27.9959_config.yaml",
+   "source": "audio-separator 0.49.1 model list",
+   "license": "not stated by the author",
+   "benchmarks": [],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "bs_revive_v2_vocals",
+   "name": "BS-RoFormer Revive 2 (vocals)",
+   "author": "unwa",
+   "architecture": "bs_roformer",
+   "task": "vocals",
+   "outputs": null,
+   "target": "vocals",
+   "files": [
+    {
+     "name": "bs_roformer_vocals_revive_v2_unwa.ckpt",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/bs_roformer_vocals_revive_v2_unwa.ckpt",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/bs_roformer_vocals_revive_v2_unwa.ckpt"
+     ],
+     "sha256": "58098850c882a7472dad39f99fb8040ce6eaafe671cfe9881d89aea276bbb5f5"
+    },
+    {
+     "name": "config_bs_roformer_vocals_revive_unwa.yaml",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/config_bs_roformer_vocals_revive_unwa.yaml",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/config_bs_roformer_vocals_revive_unwa.yaml"
+     ],
+     "sha256": "6b9d5fb6aeda6b0941f937e4e4883643e3187331ff403fb820c7aa6af4b02dbb"
+    }
+   ],
+   "checkpoint": "bs_roformer_vocals_revive_v2_unwa.ckpt",
+   "config": "config_bs_roformer_vocals_revive_unwa.yaml",
+   "source": "audio-separator 0.49.1 model list (member of its vocal_clean preset)",
+   "license": "not stated by the author",
+   "benchmarks": [
+    {
+     "dataset": "MVSep Multisong",
+     "metric": "SDR (dB)",
+     "source": "https://mvsep.com/quality_checker/multisong_leaderboard",
+     "entry": "bs_revive2_unwa.ckpt (id 10439)",
+     "retrieved": "2026-12-13",
+     "vocals": 10.9711,
+     "instrumental": 17.2784
+    }
+   ],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": "mbr_kim_ft2_bleedless",
+   "name": "Mel-RoFormer Kim FT2 Bleedless (vocals)",
+   "author": "unwa",
+   "architecture": "mel_band_roformer",
+   "task": "vocals",
+   "outputs": null,
+   "target": "vocals",
+   "files": [
+    {
+     "name": "mel_band_roformer_kim_ft2_bleedless_unwa.ckpt",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/mel_band_roformer_kim_ft2_bleedless_unwa.ckpt",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/mel_band_roformer_kim_ft2_bleedless_unwa.ckpt"
+     ],
+     "sha256": "3c450bd66a98b49dd03231fc5ebb84121eef8418236b179423c2b171d62b04d9"
+    },
+    {
+     "name": "config_mel_band_roformer_kim_ft_unwa.yaml",
+     "urls": [
+      "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/config_mel_band_roformer_kim_ft_unwa.yaml",
+      "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/config_mel_band_roformer_kim_ft_unwa.yaml"
+     ],
+     "sha256": "c910a0b1493fd3f9cee7a576a7498e44e660510dcaaf5d0d50d5363dde1d0010"
+    }
+   ],
+   "checkpoint": "mel_band_roformer_kim_ft2_bleedless_unwa.ckpt",
+   "config": "config_mel_band_roformer_kim_ft_unwa.yaml",
+   "source": "audio-separator 0.49.1 model list (member of its vocal_clean preset)",
+   "license": "not stated by the author",
+   "benchmarks": [],
+   "params": {
+    "overlap": 2,
+    "batch_size": 1
+   }
+  }
+ ]
+}

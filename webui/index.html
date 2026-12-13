@@ -1,0 +1,1641 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hankify</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f2a33a'/%3E%3Cpath d='M9 8v16M23 8v16M9 16h14' stroke='%231a1408' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #14110f; --panel: #1d1916; --panel-2: #26211d; --line: #362f29; --line-2: #4a4038;
+  --text: #f3ece4; --dim: #a89c90; --faint: #7a6f65;
+  --accent: #f2a33a; --accent-ink: #1a1408; --accent-soft: rgba(242,163,58,.14);
+  --good: #7fc97a; --bad: #ef6b5e; --bad-soft: rgba(239,107,94,.12);
+  --radius: 14px;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f6f1ea; --panel: #fffdf9; --panel-2: #f1eae0; --line: #e2d8ca; --line-2: #cdbfae;
+    --text: #231d17; --dim: #6c6156; --faint: #988b7d;
+    --accent: #c9760a; --accent-ink: #fffaf2; --accent-soft: rgba(201,118,10,.12);
+    --good: #2f8a3a; --bad: #c43d30; --bad-soft: rgba(196,61,48,.09);
+    color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 16px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased; min-height: 100vh;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 780px; margin: 0 auto; padding: 22px 16px 80px; }
+
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 21px; letter-spacing: -.02em; }
+.brand i { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; }
+.brand i::before { content: "H"; font-style: normal; color: var(--accent-ink); font-weight: 850; font-size: 18px; }
+.gpus { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line-2); }
+.dot.busy { background: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+
+/* drop zone */
+.drop {
+  border: 2px dashed var(--line-2); border-radius: 20px; background: var(--panel);
+  padding: 38px 20px; text-align: center; transition: border-color .15s, background .15s;
+}
+.drop h1 { margin: 0 0 6px; font-size: clamp(22px, 5vw, 28px); letter-spacing: -.02em; text-wrap: balance; }
+.drop p { margin: 0 0 18px; color: var(--dim); text-wrap: pretty; }
+.drop.locked { border-style: solid; border-color: var(--accent); background: var(--accent-soft); }
+.btn {
+  border: 1px solid var(--line-2); background: var(--panel-2); border-radius: 999px;
+  padding: 9px 18px; font-weight: 600; font-size: 15px; transition: background .12s, border-color .12s;
+}
+.btn:hover { border-color: var(--faint); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.07); }
+.btn.small { padding: 6px 13px; font-size: 13.5px; }
+.btn.ghost { background: transparent; }
+.btn.danger:hover { border-color: var(--bad); color: var(--bad); }
+
+/* mode switch */
+.modes { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
+.modes button { border: 0; background: none; border-radius: 999px; padding: 7px 17px; font-weight: 650; font-size: 14.5px; color: var(--dim); }
+.modes button:hover:not(:disabled) { color: var(--text); }
+.modes button[aria-selected="true"] { background: var(--panel-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+.modes button:disabled { cursor: not-allowed; opacity: .5; }
+
+/* recorder */
+.recbtn {
+  width: 84px; height: 84px; border-radius: 50%; border: 3px solid var(--line-2); background: var(--panel-2);
+  display: inline-grid; place-items: center; transition: border-color .15s, transform .1s;
+}
+.recbtn span { width: 34px; height: 34px; border-radius: 50%; background: var(--bad); transition: border-radius .15s, width .15s, height .15s; }
+.recbtn:hover:not(:disabled) { border-color: var(--bad); }
+.recbtn:active:not(:disabled) { transform: scale(.96); }
+.recbtn.on { border-color: var(--bad); animation: ring 1.6s ease-in-out infinite; }
+.recbtn.on span { width: 28px; height: 28px; border-radius: 6px; }
+.recbtn:disabled { opacity: .4; cursor: not-allowed; }
+@keyframes ring { 50% { box-shadow: 0 0 0 9px var(--bad-soft); } }
+.recinfo { display: flex; align-items: center; gap: 12px; max-width: 300px; margin: 16px auto 0; }
+.recinfo output { min-width: 44px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: left; }
+.meter { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.meter b { display: block; height: 100%; width: 0; background: var(--good); }
+.meter b.hot { background: var(--bad); }
+.drop p.rechelp { margin: 14px auto 0; max-width: 460px; font-size: 14px; }
+.rechelp a { color: var(--accent); font-weight: 650; }
+.drop .btn.memo { margin-top: 16px; }
+
+#veil {
+  position: fixed; inset: 0; z-index: 20; display: none; place-items: center; padding: 20px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(3px);
+}
+#veil.on { display: grid; }
+#veil div { border: 3px dashed var(--accent); border-radius: 26px; padding: 12vh 8vw; font-size: clamp(22px, 5vw, 34px); font-weight: 750; text-align: center; pointer-events: none; }
+
+/* settings */
+section { margin-top: 26px; }
+.label { font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin: 0 0 10px; }
+.voices { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  border: 1px solid var(--line-2); background: var(--panel); border-radius: 999px; padding: 8px 15px;
+  font-weight: 600; font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chip:hover { border-color: var(--faint); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chip.add { border-style: dashed; color: var(--dim); background: transparent; }
+.options { display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: center; margin-top: 18px; }
+.opt { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.opt small { color: var(--faint); font-size: 13px; }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line-2); border-radius: 999px; background: var(--panel); }
+.stepper button { border: 0; background: none; width: 36px; height: 36px; font-size: 19px; line-height: 1; border-radius: 50%; }
+.stepper button:hover { background: var(--panel-2); }
+.stepper output { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 650; }
+.switch { position: relative; width: 42px; height: 24px; flex: none; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; width: 100%; height: 100%; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--line-2); transition: background .15s; pointer-events: none; }
+.switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::after { transform: translateX(18px); }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=range] { accent-color: var(--accent); width: 130px; }
+details.more { margin-top: 14px; color: var(--dim); font-size: 14px; }
+details.more summary { cursor: pointer; width: fit-content; }
+details.more .opt { margin-top: 12px; color: var(--text); flex-wrap: wrap; }
+
+/* songs */
+.songs-head { display: flex; align-items: baseline; justify-content: space-between; }
+.songs { display: grid; gap: 10px; }
+.empty { color: var(--faint); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; text-align: center; }
+.song { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; min-width: 0; }
+.song.failed { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+.row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.title { font-weight: 650; overflow-wrap: anywhere; }
+.meta { color: var(--dim); font-size: 13.5px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.meta b { font-weight: 600; color: var(--text); }
+.meta .ok { color: var(--good); } .meta .err { color: var(--bad); }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex: none; }
+.bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-top: 12px; }
+.bar i { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; position: relative; }
+.bar i.done { background: var(--accent); }
+.bar i.now::after { content: ""; position: absolute; inset: 0; width: 45%; background: var(--accent); border-radius: 3px; animation: slide 1.3s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(230%); } }
+.bar.upload i { background: var(--line); }
+.bar.upload i b { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+audio { width: 100%; height: 40px; margin-top: 12px; display: block; }
+/* a recording: the original on top, one row per voice made from it, then the voice picker */
+a.btn { color: var(--text); text-decoration: none; display: inline-block; }
+/* rows share the card's columns (subgrid), so every player lines up whatever buttons sit next to it */
+.versions { display: grid; grid-template-columns: 116px minmax(0, 1fr) auto; gap: 8px 10px; margin-top: 12px; }
+.take { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; row-gap: 4px; min-height: 40px; }
+.take.orig { padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+.take-label { font-size: 13.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.take.orig .take-label { color: var(--dim); }
+.take audio { margin-top: 0; }
+.take .log { grid-column: 1 / -1; margin-top: 4px; }
+.vstat { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--dim); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.vstat b { font-weight: 600; color: var(--text); }
+.vstat .err { color: var(--bad); }
+.vbar { flex: 1; max-width: 160px; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; position: relative; }
+.vbar.on::after { content: ""; position: absolute; inset: 0; width: 45%; background: var(--accent); border-radius: 3px; animation: slide 1.3s ease-in-out infinite; }
+.vacts { display: flex; gap: 6px; }
+.btn.icon { padding: 6px 10px; line-height: 1; }
+.pick { margin-top: 12px; }
+select.addvoice {
+  appearance: none; -webkit-appearance: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--dim);
+  border: 1px dashed var(--line-2); background-color: transparent; border-radius: 999px; padding: 6px 32px 6px 13px; max-width: 100%;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 17px) 54%, calc(100% - 12px) 54%; background-size: 5px 5px; background-repeat: no-repeat; cursor: pointer;
+}
+select.addvoice:hover { border-color: var(--faint); color: var(--text); }
+select.addvoice option { color: var(--text); background: var(--panel); }
+@media (max-width: 520px) {
+  .versions { grid-template-columns: minmax(0, 1fr) auto; row-gap: 12px; } .take-label { grid-column: 1 / -1; }
+  .take .vstat { grid-column: 1 / 2; }
+}
+pre.log {
+  margin: 12px 0 0; padding: 10px 12px; background: var(--bad-soft); border-radius: 10px; font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace;
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; color: var(--text);
+}
+pre.log.plain { background: var(--panel-2); }
+
+/* paste a link (YouTube and other sites yt-dlp knows) */
+.linkrow { display: flex; align-items: center; gap: 8px; max-width: 480px; margin: 18px auto 0; padding: 4px 4px 4px 16px;
+  border: 1px solid var(--line-2); border-radius: 999px; background: var(--bg); transition: border-color .15s, box-shadow .15s; }
+.linkrow:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.linkrow input { flex: 1; min-width: 0; height: 34px; padding: 0; border: 0; border-radius: 0; background: none; outline: none;
+  color: var(--text); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; }
+.linkrow input::placeholder { color: var(--faint); }
+.song .err { color: var(--bad); }
+
+/* the recordings library: search, tags, clip cards */
+.songs-head { align-items: center; }
+.count { color: var(--faint); font-size: 13px; font-variant-numeric: tabular-nums; margin-bottom: 10px; }
+.finder { margin-bottom: 14px; }
+.search { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--panel); transition: border-color .12s; }
+.search:focus-within { border-color: var(--accent); }
+.search svg { flex: none; color: var(--faint); }
+.search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font-size: 15px; }
+.search input::placeholder { color: var(--faint); }
+.search kbd { font: 600 11.5px ui-monospace, Menlo, monospace; color: var(--faint); border: 1px solid var(--line-2); border-radius: 6px; padding: 1px 7px; }
+.search:focus-within kbd { visibility: hidden; }
+.tagbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.tag { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); background: var(--panel); color: var(--dim);
+       border-radius: 999px; padding: 4px 11px; font-size: 13px; font-weight: 600; line-height: 1.3; }
+button.tag:hover { color: var(--text); border-color: var(--faint); }
+.tag small { color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.tag[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tag[aria-pressed="true"] small { color: inherit; opacity: .75; }
+.clip-main { flex: 1; min-width: 0; }
+.title.editable { cursor: text; border-radius: 6px; width: fit-content; max-width: 100%; transition: background .12s, box-shadow .12s; }
+.title.editable:hover { background: var(--panel-2); box-shadow: 0 0 0 4px var(--panel-2); }
+.title mark { background: var(--accent-soft); color: inherit; border-radius: 3px; box-shadow: 0 0 0 1px var(--accent-soft); }
+.title-input { font: inherit; font-weight: 650; width: 100%; max-width: 460px; margin: -3px 0; padding: 2px 8px; border: 1px solid var(--accent); border-radius: 8px; background: var(--bg); color: var(--text); outline: none; }
+.tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.tag.on-card { padding: 2px 3px 2px 10px; gap: 2px; background: var(--panel-2); border-color: var(--line); }
+.tag.on-card.hit { border-color: var(--accent); }
+.tag .tag-name { border: 0; background: none; padding: 0; color: inherit; font: inherit; }
+.tag .tag-name:hover { color: var(--text); }
+.tag .x { border: 0; background: none; color: var(--faint); width: 20px; height: 20px; border-radius: 50%; padding: 0; font-size: 15px; line-height: 1; display: grid; place-items: center; }
+.tag .x:hover { color: var(--bad); background: var(--bad-soft); }
+.tag-add { border: 1px dashed var(--line-2); background: transparent; color: var(--faint); border-radius: 999px; padding: 3px 11px; font-size: 13px; font-weight: 600; line-height: 1.3; }
+.tag-add:hover { color: var(--text); border-color: var(--faint); }
+.tag-input { width: 140px; border: 1px solid var(--accent); background: var(--bg); color: var(--text); border-radius: 999px; padding: 3px 11px; font-size: 13px; line-height: 1.3; outline: none; }
+.take.src { }
+.take.last-src { padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+.take.src .take-label { color: var(--dim); }
+.take-label small { display: block; font-size: 11.5px; font-weight: 600; color: var(--accent); line-height: 1.2; }
+.empty .btn { margin-top: 10px; }
+
+/* the editor */
+dialog#editor {
+  width: min(780px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 22px;
+  border: 1px solid var(--line-2); border-radius: 20px; background: var(--panel); color: var(--text);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, .45);
+}
+dialog#editor::backdrop { background: rgba(12, 9, 7, .6); backdrop-filter: blur(3px); }
+dialog#editor[open] { animation: rise .16s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.99); } }
+.ed-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.ed-name { min-width: 0; }
+.ed-head .label { margin: 0 0 4px; }
+.ed-head h2 { margin: 0; font-size: 20px; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.wave { position: relative; height: 172px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.wave:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wave canvas { display: block; width: 100%; height: 100%; }
+.wave-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--dim); font-size: 14px; }
+.ed-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.btn.play { display: inline-flex; align-items: center; gap: 8px; min-width: 96px; }
+.btn.play i { width: 0; height: 0; border-style: solid; border-width: 5.5px 0 5.5px 9px; border-color: transparent transparent transparent currentColor; }
+.btn.play.on i { width: 9px; height: 11px; border: 0; border-left: 3px solid currentColor; border-right: 3px solid currentColor; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.ed-time { font-weight: 650; font-variant-numeric: tabular-nums; min-width: 52px; }
+.ed-len { color: var(--dim); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.spacer { flex: 1; }
+.ed-sel { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 46px; margin-top: 10px; padding: 7px 8px 7px 14px; border-radius: 12px; background: var(--panel-2); font-size: 13.5px; color: var(--dim); }
+.ed-sel:empty { visibility: hidden; }
+.ed-info b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+.ed-clean { border: 0; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; min-width: 0; }
+.ed-clean legend { padding: 0; margin: 0 0 12px; }
+.opt-text { display: flex; flex-direction: column; line-height: 1.3; }
+.opt-text small { color: var(--faint); font-size: 12.5px; }
+.ed-preview { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+.ed-preview small { color: var(--faint); font-size: 12.5px; }
+.ed-preview audio { flex: 1 1 100%; margin: 0; }
+.ed-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+@media (max-width: 560px) {
+  dialog#editor { padding: 16px; border-radius: 16px; width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  .wave { height: 136px; }
+  .ed-clean { grid-template-columns: 1fr; }
+  .ed-foot .opt { flex: 1 1 100%; }
+}
+
+#toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; display: grid; gap: 8px; width: min(92vw, 520px); }
+.toast { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 12px; padding: 11px 15px; font-size: 14.5px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+.toast.bad { border-color: var(--bad); }
+@media (max-width: 520px) {
+  .row { flex-direction: column; } .actions { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><i></i>Hankify</div>
+    <div class="gpus" id="gpus"></div>
+  </header>
+
+  <div class="modes" role="tablist" aria-label="What to convert">
+    <button role="tab" id="modeSongs" aria-selected="true">Songs</button>
+    <button role="tab" id="modeMic" aria-selected="false">Microphone</button>
+    <button role="tab" id="modeStudio" aria-selected="false">Studio</button>
+  </div>
+
+  <div class="drop" id="drop">
+    <h1 id="dropTitle">Drop songs here</h1>
+    <p id="dropHint">MP3, FLAC, WAV, M4A or a video. Each one comes back sung in the voice you pick below.</p>
+    <button class="btn primary" id="pick">Choose songs</button>
+    <input type="file" id="songInput" multiple hidden accept="audio/*,video/*,.mp3,.flac,.wav,.m4a,.ogg,.opus,.aac,.mp4,.mkv,.mov,.webm">
+    <input type="file" id="voiceInput" multiple hidden accept=".zip,.pth,.index">
+    <form class="linkrow" id="songLink" autocomplete="off">
+      <input type="url" id="songUrl" placeholder="…or paste a YouTube link" aria-label="Song link (YouTube or another site)" spellcheck="false">
+      <button class="btn small" type="submit">Get it</button>
+    </form>
+  </div>
+
+  <div class="drop" id="rec" hidden>
+    <h1 id="recTitle">Record your voice</h1>
+    <p id="recHint">Talk or sing, then stop. It comes back in the voice you pick below.</p>
+    <button class="recbtn" id="recBtn" aria-label="Start recording"><span></span></button>
+    <div class="recinfo"><output id="recTime">0:00</output><span class="meter"><b id="recLevel"></b></span></div>
+    <p class="rechelp" id="recHelp" hidden></p>
+    <button class="btn small ghost memo" id="pickMemo">Or choose a voice memo</button>
+    <form class="linkrow" id="micLink" autocomplete="off">
+      <input type="url" id="micUrl" placeholder="…or paste a link to a clip" aria-label="Clip link (YouTube or another site)" spellcheck="false">
+      <button class="btn small" type="submit">Get it</button>
+    </form>
+  </div>
+
+  <div id="studio" hidden></div>
+
+  <section id="voiceSection">
+    <p class="label">Voice</p>
+    <div class="voices" id="voices"></div>
+
+    <div class="options">
+      <div class="opt">
+        <span>Pitch</span>
+        <span class="stepper">
+          <button id="pitchDown" aria-label="Lower pitch one semitone">&minus;</button>
+          <output id="pitchOut">0</output>
+          <button id="pitchUp" aria-label="Raise pitch one semitone">+</button>
+        </span>
+        <small>semitones</small>
+      </div>
+      <label class="opt" id="backingOpt">
+        <span class="switch"><input type="checkbox" id="backing"><span></span></span>
+        <span>Keep the original backing vocals</span>
+      </label>
+      <label class="opt" id="micCleanOpt" hidden>
+        <span class="switch"><input type="checkbox" id="micClean"><span></span></span>
+        <span>Clean up mic noise</span>
+        <small>turn off for singing</small>
+      </label>
+    </div>
+    <details class="more">
+      <summary>More</summary>
+      <div class="opt">
+        <span>Voice index strength</span>
+        <input type="range" id="indexRate" min="0" max="1" step="0.05">
+        <output id="indexOut"></output>
+        <small>higher leans harder on the voice's accent; try lower when you shift pitch</small>
+      </div>
+    </details>
+  </section>
+
+  <section id="listSection">
+    <div class="songs-head"><p class="label" id="listLabel">Songs</p><span class="count" id="listCount"></span></div>
+    <div class="finder" id="finder" hidden>
+      <label class="search">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <input type="search" id="q" placeholder="Search names, #tags and voices" autocomplete="off" spellcheck="false" aria-label="Search recordings">
+        <kbd title="Press / to search">/</kbd>
+      </label>
+      <div class="tagbar" id="tagbar" hidden></div>
+    </div>
+    <div class="songs" id="songs"></div>
+  </section>
+</div>
+
+<div id="veil"><div id="veilText">Drop to Hankify</div></div>
+<datalist id="tagList"></datalist>
+
+<dialog id="editor" aria-labelledby="edTitle">
+  <div class="ed-head">
+    <div class="ed-name"><p class="label">Edit recording</p><h2 id="edTitle"></h2></div>
+    <button class="btn small ghost icon" id="edClose" aria-label="Close" title="Close (Esc)">×</button>
+  </div>
+  <div class="wave" id="edWave" tabindex="0" autofocus aria-label="Waveform. Space plays, arrow keys move the playhead.">
+    <canvas id="edCanvas"></canvas>
+    <div class="wave-msg" id="edMsg">Loading the recording…</div>
+  </div>
+  <div class="ed-bar">
+    <button class="btn small primary play" id="edPlay" title="Play or pause (Space)"><i aria-hidden="true"></i><span>Play</span></button>
+    <span class="ed-time" id="edTime">0:00.0</span>
+    <span class="ed-len" id="edLen"></span>
+    <span class="spacer"></span>
+    <button class="btn small ghost" id="edUndo" title="Undo (Ctrl+Z)" disabled>Undo</button>
+    <button class="btn small ghost" id="edReset" title="Back to the whole original, no cleanup">Reset</button>
+  </div>
+  <div class="ed-sel" id="edSel"></div>
+  <fieldset class="ed-clean">
+    <legend class="label">Cleanup</legend>
+    <label class="opt"><span class="switch"><input type="checkbox" data-clean="denoise"><span></span></span><span class="opt-text">Reduce background noise<small>hiss, fans, room tone</small></span></label>
+    <label class="opt"><span class="switch"><input type="checkbox" data-clean="rumble"><span></span></span><span class="opt-text">Remove rumble<small>low hum, wind, mic bumps</small></span></label>
+    <label class="opt"><span class="switch"><input type="checkbox" data-clean="pauses"><span></span></span><span class="opt-text">Shorten long pauses<small>gaps over half a second</small></span></label>
+    <label class="opt"><span class="switch"><input type="checkbox" data-clean="level"><span></span></span><span class="opt-text">Even out the volume<small>quiet and loud parts</small></span></label>
+  </fieldset>
+  <div class="ed-preview">
+    <button class="btn small" id="edHear">Hear the result</button>
+    <small id="edHearNote"></small>
+    <audio id="edAudio" controls hidden></audio>
+  </div>
+  <div class="ed-foot">
+    <label class="opt" id="edRemakeOpt"><span class="switch"><input type="checkbox" id="edRemake" checked><span></span></span><span id="edRemakeText">Update its voices too</span></label>
+    <span class="spacer"></span>
+    <button class="btn" id="edCancel">Cancel</button>
+    <button class="btn primary" id="edSave" disabled>Save</button>
+  </div>
+</dialog>
+<div id="toasts" aria-live="polite"></div>
+
+<link rel="stylesheet" href="/studio.css">
+<script>
+const $ = id => document.getElementById(id);
+const VOICE_EXT = [".zip", ".pth", ".index"];
+const STEP_NAMES = { song: ["Separate", "Convert", "Mix"], voice: ["Convert", "Finish"] };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("hankify." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("hankify." + k, JSON.stringify(v)); } catch {} },
+};
+const settings = {
+  voice: store.get("voice", ""), pitch: store.get("pitch", 0),
+  backing: store.get("backing", false), indexRate: store.get("indexRate", 0.95),
+  mode: location.hash === "#mic" ? "mic" : location.hash.startsWith("#studio") ? "studio" : location.hash === "#songs" ? "songs" : store.get("mode", "songs"),
+  micClean: store.get("micClean", true),
+};
+let state = { voices: [], jobs: [], gpus: [], now: 0 };
+let loaded = false;
+let skew = 0;
+const uploads = new Map();     // local id -> {name, sent, total, kind}
+const openLogs = new Map();    // job id -> log text
+const autoplay = new Set();    // recording job ids to play the moment they finish
+const kindNow = () => settings.mode === "mic" ? "voice" : "song";
+
+function toast(text, bad) {
+  const el = document.createElement("div");
+  el.className = "toast" + (bad ? " bad" : "");
+  el.textContent = text;
+  const box = $("toasts"), editor = $("editor"), host = editor && editor.open ? editor : document.body;   // the editor sits on top of the page
+  if (box.parentNode !== host) host.append(box);
+  box.append(el);
+  setTimeout(() => el.remove(), bad ? 9000 : 4500);
+}
+const ext = name => { const i = name.lastIndexOf("."); return i < 0 ? "" : name.slice(i).toLowerCase(); };
+const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, "0")).join("");
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+function send(path, file, onProgress) {       // upload with progress
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", path);
+    x.upload.onprogress = e => onProgress && onProgress(e.loaded, e.total);
+    x.onload = () => {
+      let data = {};
+      try { data = JSON.parse(x.responseText); } catch {}
+      x.status < 300 ? resolve(data) : reject(new Error(data.error || "upload failed"));
+    };
+    x.onerror = () => reject(new Error("upload failed (connection lost)"));
+    x.send(file);
+  });
+}
+const query = () => new URLSearchParams({
+  voice: settings.voice, pitch: settings.pitch, backing: settings.backing ? 1 : 0, index_rate: settings.indexRate,
+});
+
+/* ---- settings ---- */
+function drawSettings() {
+  $("pitchOut").textContent = settings.pitch > 0 ? "+" + settings.pitch : settings.pitch;
+  $("backing").checked = settings.backing;
+  $("micClean").checked = settings.micClean;
+  $("indexRate").value = settings.indexRate;
+  $("indexOut").textContent = Number(settings.indexRate).toFixed(2);
+}
+function setPitch(d) { settings.pitch = Math.max(-12, Math.min(12, settings.pitch + d)); store.set("pitch", settings.pitch); drawSettings(); }
+$("pitchDown").onclick = () => setPitch(-1);
+$("pitchUp").onclick = () => setPitch(1);
+$("backing").onchange = e => { settings.backing = e.target.checked; store.set("backing", settings.backing); };
+$("micClean").onchange = e => { settings.micClean = e.target.checked; store.set("micClean", settings.micClean); };
+$("indexRate").oninput = e => { settings.indexRate = +e.target.value; store.set("indexRate", settings.indexRate); drawSettings(); };
+
+/* ---- songs / microphone ---- */
+function setMode(mode) {
+  if (rec.recorder) return;
+  settings.mode = mode; store.set("mode", mode);
+  try { history.replaceState(null, "", mode === "mic" ? "#mic" : mode === "studio" ? "#studio" : location.pathname + location.search); } catch {}
+  drawMode(); drawSongs();
+}
+$("modeSongs").onclick = () => setMode("songs");
+$("modeMic").onclick = () => setMode("mic");
+$("modeStudio").onclick = () => setMode("studio");
+function drawMode() {
+  const mic = settings.mode === "mic", studioMode = settings.mode === "studio";
+  $("modeSongs").setAttribute("aria-selected", settings.mode === "songs");
+  $("modeMic").setAttribute("aria-selected", mic);
+  $("modeStudio").setAttribute("aria-selected", studioMode);
+  $("modeSongs").disabled = $("modeMic").disabled = $("modeStudio").disabled = !!rec.recorder;
+  $("studio").hidden = !studioMode;
+  $("voiceSection").hidden = $("listSection").hidden = studioMode;
+  if (window.Studio) studioMode ? Studio.show() : Studio.hide();
+  const showRec = mic && (state.voices.length > 0 || !loaded);  // no voice yet: the drop zone asks for one
+  $("drop").hidden = showRec || studioMode;
+  $("rec").hidden = !showRec;
+  $("backingOpt").hidden = mic;
+  $("micCleanOpt").hidden = !mic;
+  $("listLabel").textContent = mic ? "Recordings" : "Songs";
+  $("finder").hidden = !mic;
+  if (!mic) $("listCount").textContent = "";
+  drawRec();
+  if (studioMode) { $("veilText").textContent = "Drop a song to start a studio project"; return; }
+  if (!state.voices.length) return;
+  $("veilText").textContent = mic ? "Drop a voice clip" : "Drop to Hankify";
+}
+
+function drawVoices() {
+  const names = state.voices.map(v => v.file);
+  if (!names.includes(settings.voice)) settings.voice = names[0] || "";
+  const box = $("voices");
+  box.replaceChildren(...state.voices.map(v => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = v.name; b.title = v.name + (v.index ? "" : " (no index file)");
+    b.setAttribute("aria-pressed", v.file === settings.voice);
+    b.onclick = () => { settings.voice = v.file; store.set("voice", v.file); drawVoices(); };
+    return b;
+  }));
+  const add = document.createElement("button");
+  add.className = "chip add"; add.textContent = "+ Add a voice";
+  add.title = "A downloaded RVC voice: the .zip, or its .pth and .index";
+  add.onclick = () => $("voiceInput").click();
+  box.append(add);
+
+  const none = !state.voices.length;
+  $("drop").classList.toggle("locked", none);
+  $("dropTitle").textContent = none ? "First, add a voice" : "Drop songs here";
+  $("dropHint").textContent = none
+    ? "Drop a downloaded RVC voice here (the .zip, or its .pth and .index). Then drop songs."
+    : "MP3, FLAC, WAV, M4A or a video. Each one comes back sung in the voice you pick below.";
+  $("pick").textContent = none ? "Choose a voice file" : "Choose songs";
+  $("veilText").textContent = none ? "Drop the voice file" : "Drop to Hankify";
+  drawMode();
+}
+$("pick").onclick = () => (state.voices.length ? $("songInput") : $("voiceInput")).click();
+$("pickMemo").onclick = () => $("songInput").click();
+$("songInput").onchange = e => { take([...e.target.files]); e.target.value = ""; };
+$("voiceInput").onchange = e => { take([...e.target.files]); e.target.value = ""; };
+
+/* ---- songs and clips from a link ---- */
+async function fromLink(input, kind) {
+  const url = input.value.trim();
+  if (!url) return input.focus();
+  if (!settings.voice) return toast("Pick a voice first.", true);
+  const q = query(); q.set("url", url); q.set("kind", kind);
+  try {
+    await api("/api/songs/from-url?" + q, { method: "POST" });
+    input.value = "";
+    refresh();
+  } catch (e) { toast(e.message, true); }
+}
+$("songLink").onsubmit = e => { e.preventDefault(); fromLink($("songUrl"), "song"); };
+$("micLink").onsubmit = e => { e.preventDefault(); fromLink($("micUrl"), "voice"); };
+function downloadCard(d) {
+  const card = el("div", "song" + (d.error ? " failed" : ""));
+  card.dataset.download = d.id;
+  const row = el("div", "row"), left = el("div"), acts = el("div", "actions");
+  left.append(el("div", "title", d.title || d.url), el("div", "meta"));
+  acts.append(button(d.error ? "Dismiss" : "Cancel", "ghost danger", () =>
+    api(`/api/downloads/${d.id}`, { method: "DELETE" }).then(refresh).catch(e => toast(e.message, true))));
+  row.append(left, acts);
+  const bar = el("div", "bar upload"), i = el("i"); i.append(el("b")); bar.append(i);
+  card.append(row, bar);
+  return card;
+}
+function drawDownload(card, d) {
+  card.querySelector(".title").textContent = d.title || d.url;
+  const meta = card.querySelector(".meta");
+  if (d.error) meta.replaceChildren(el("span", "err", "Couldn't get it: " + d.error));
+  else meta.textContent = d.message ? d.message[0].toUpperCase() + d.message.slice(1) : "Getting it…";
+  card.querySelector(".bar").hidden = !!d.error;
+  card.querySelector(".bar b").style.width = Math.round(100 * (d.progress || 0)) + "%";
+}
+
+/* ---- dropping files ---- */
+let depth = 0;
+const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+addEventListener("dragenter", e => { if (hasFiles(e)) { e.preventDefault(); depth++; $("veil").classList.add("on"); } });
+addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
+addEventListener("dragleave", e => { if (hasFiles(e) && --depth <= 0) { depth = 0; $("veil").classList.remove("on"); } });
+addEventListener("drop", e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); depth = 0; $("veil").classList.remove("on");
+  take([...e.dataTransfer.files]);
+});
+
+async function take(files) {
+  const voiceFiles = files.filter(f => VOICE_EXT.includes(ext(f.name)));
+  const songs = files.filter(f => !VOICE_EXT.includes(ext(f.name)));
+  if (voiceFiles.length) await addVoices(voiceFiles);
+  if (!songs.length) return;
+  if (settings.mode === "studio" && window.Studio) return Studio.upload(songs);
+  if (!settings.voice) return toast("Add a voice first, then drop the songs again.", true);
+  const q = query(), kind = kindNow();                // the settings as they were when dropped
+  for (const f of songs) await upload(f, kind, q);
+}
+async function upload(f, kind, q, playWhenDone) {
+  const id = hex(4);
+  uploads.set(id, { name: f.name, sent: 0, total: f.size, kind });
+  drawSongs();
+  q.set("name", f.name); q.set("kind", kind);
+  try {
+    const job = await send("/api/songs?" + q, f, (a, b) => { const u = uploads.get(id); u.sent = a; u.total = b; drawUpload(id); });
+    if (playWhenDone && job.id) autoplay.add(job.id);
+  } catch (err) { toast(f.name + ": " + err.message, true); }
+  uploads.delete(id);
+  await refresh();
+}
+
+/* ---- recording ---- */
+const MAX_REC_SEC = 600;
+const rec = { recorder: null, stream: null, chunks: [], started: 0, timer: 0, ctx: null, raf: 0 };
+const pad = n => String(n).padStart(2, "0");
+function micProblem() {
+  if (!window.isSecureContext) return "insecure";
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) return "unsupported";
+  return null;
+}
+function drawRec() {
+  const on = !!rec.recorder, problem = micProblem(), btn = $("recBtn"), help = $("recHelp");
+  btn.classList.toggle("on", on);
+  btn.disabled = !!problem;
+  btn.setAttribute("aria-label", on ? "Stop recording" : "Start recording");
+  $("recTitle").textContent = on ? "Recording…" : "Record your voice";
+  $("recHint").textContent = on ? "Press the button again to stop. Then it converts on its own."
+    : "Talk or sing, then stop. It comes back in the voice you pick below.";
+  $("pickMemo").hidden = on;
+  if (!on) { $("recTime").textContent = "0:00"; $("recLevel").style.width = "0"; }
+  help.hidden = !problem;
+  if (problem === "insecure") {
+    const a = el("a", "", "Open the secure page");
+    a.href = "https://" + location.host + location.pathname + "#mic";
+    help.replaceChildren("Browsers only allow the microphone on a secure page. ", a,
+      ". Hankify signs its own certificate, so the browser warns once: choose to continue (Advanced, Proceed).");
+  } else if (problem === "unsupported") help.textContent = "This browser can't record audio here. You can still drop a voice memo.";
+}
+$("recBtn").onclick = () => rec.recorder ? stopRec() : startRec();
+addEventListener("beforeunload", e => { if (rec.recorder) e.preventDefault(); });
+
+async function startRec() {
+  if (!settings.voice) return toast("Add a voice first.", true);
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      channelCount: 1, echoCancellation: false, autoGainControl: false, noiseSuppression: settings.micClean } });
+  } catch (e) {
+    return toast(e.name === "NotAllowedError" ? "The browser blocked the microphone. Allow it for this page, then try again."
+      : e.name === "NotFoundError" ? "No microphone found." : "Couldn't open the microphone: " + e.message, true);
+  }
+  const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"]
+    .find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+  let recorder;
+  try { recorder = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 192000 } : undefined); }
+  catch (e) { stream.getTracks().forEach(t => t.stop()); return toast("Couldn't start recording: " + e.message, true); }
+  Object.assign(rec, { recorder, stream, chunks: [], started: performance.now() });
+  recorder.ondataavailable = e => { if (e.data && e.data.size) rec.chunks.push(e.data); };
+  recorder.onstop = finishRec;
+  recorder.start(1000);
+  rec.timer = setInterval(() => {
+    const secs = (performance.now() - rec.started) / 1000;
+    $("recTime").textContent = fmt(secs);
+    if (secs >= MAX_REC_SEC) { toast("That's the 10 minute limit: converting what you have."); stopRec(); }
+  }, 250);
+  meter(stream);
+  drawMode();
+}
+function meter(stream) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ctx.createAnalyser();
+    an.fftSize = 1024;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Float32Array(an.fftSize), bar = $("recLevel");
+    rec.ctx = ctx;
+    const loop = () => {
+      an.getFloatTimeDomainData(buf);
+      let peak = 0;
+      for (const v of buf) peak = Math.max(peak, Math.abs(v));
+      const db = 20 * Math.log10(peak || 1e-6);
+      bar.style.width = Math.max(0, Math.min(100, (db + 54) / 54 * 100)) + "%";
+      bar.classList.toggle("hot", peak > 0.97);
+      rec.raf = requestAnimationFrame(loop);
+    };
+    loop();
+  } catch {}               // no level meter; the recording itself still works
+}
+function stopRec() {
+  if (rec.recorder && rec.recorder.state !== "inactive") rec.recorder.stop();   // -> finishRec
+}
+async function finishRec() {
+  const secs = (performance.now() - rec.started) / 1000;
+  const type = (rec.recorder.mimeType || (rec.chunks[0] && rec.chunks[0].type) || "audio/webm").split(";")[0];
+  const blob = new Blob(rec.chunks, { type });
+  clearInterval(rec.timer);
+  cancelAnimationFrame(rec.raf);
+  rec.stream.getTracks().forEach(t => t.stop());      // lets go of the mic (the browser's red dot goes away)
+  if (rec.ctx) rec.ctx.close().catch(() => {});
+  Object.assign(rec, { recorder: null, stream: null, chunks: [], ctx: null });
+  drawMode();
+  if (secs < 1 || !blob.size) return toast("That was too short. Hold the recording a little longer.", true);
+  const d = new Date();
+  const name = `Recording ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}.${pad(d.getMinutes())}.${pad(d.getSeconds())}`
+    + (type.includes("mp4") ? ".m4a" : type.includes("ogg") ? ".ogg" : ".webm");
+  await upload(new File([blob], name, { type }), "voice", query(), true);
+}
+async function addVoices(files) {
+  const batch = hex(6);
+  toast("Adding voice…");
+  try {
+    for (const f of files)
+      await send("/api/voices/upload?" + new URLSearchParams({ batch, name: f.name }), f);
+    const r = await api("/api/voices/import?batch=" + batch, { method: "POST" });
+    r.problems.forEach(p => toast(p, true));
+    if (r.voices.length) {
+      toast((r.added.length ? "Added " : "Already here: ") + r.voices.join(", "));
+      await refresh();
+      const hit = state.voices.find(v => v.name === r.voices[0]);
+      if (hit) { settings.voice = hit.file; store.set("voice", hit.file); drawVoices(); }
+    } else if (!r.problems.length) toast("No voice found in that file.", true);
+  } catch (err) { toast("Voice import failed: " + err.message, true); }
+}
+
+/* ---- the list ---- */
+const cards = new Map();       // job id -> {el, sig}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function button(text, cls, fn, title) { const b = el("button", "btn small " + cls, text); b.onclick = fn; if (title) b.title = title; return b; }
+
+function describe(j) {
+  const bits = [j.voice_name];
+  if (j.pitch) bits.push((j.pitch > 0 ? "+" : "") + j.pitch + " st");
+  if (j.backing) bits.push("backing kept");
+  return bits.join(" · ");
+}
+function buildCard(j) {
+  const card = el("div", "song " + j.status);
+  const row = el("div", "row");
+  const left = el("div");
+  left.append(el("div", "title", j.title), el("div", "meta"));
+  const actions = el("div", "actions");
+  const act = (path, method) => api(path, { method }).then(refresh).catch(e => toast(e.message, true));
+  if (j.status === "done") {
+    const a = el("a", "btn small primary", "Download");
+    a.href = `/api/jobs/${j.id}/audio?download=1`; a.style.textDecoration = "none";
+    actions.append(a);
+  }
+  if (j.status === "queued" || j.status === "running")
+    actions.append(button("Cancel", "ghost danger", () => act(`/api/jobs/${j.id}/cancel`, "POST")));
+  else {
+    if (j.rerunnable)
+      actions.append(button("Run again", "ghost", () => {
+        if (!settings.voice) return toast("Pick a voice first.", true);
+        api(`/api/jobs/${j.id}/rerun?` + query(), { method: "POST" }).then(refresh).catch(e => toast(e.message, true));
+      }, "Same song, with the voice and settings selected now"));
+    if (j.status === "failed") actions.append(button("Details", "ghost", () => toggleLog(j.id)));
+    actions.append(button("Delete", "ghost danger", () => { openLogs.delete(j.id); act(`/api/jobs/${j.id}`, "DELETE"); },
+      j.status === "done" ? "Removes the finished MP3 too" : ""));
+  }
+  row.append(left, actions);
+  card.append(row);
+  if (j.status === "running" || j.status === "queued") {
+    const bar = el("div", "bar");
+    for (let i = 1; i <= j.steps; i++)
+      bar.append(el("i", j.status === "queued" ? "" : i < j.step ? "done" : i === j.step || (j.step === 0 && i === 1) ? "now" : ""));
+    card.append(bar);
+  }
+  if (j.status === "done") {
+    const audio = el("audio");
+    audio.controls = true; audio.preload = "none"; audio.src = `/api/jobs/${j.id}/audio`;
+    card.append(audio);
+  }
+  if (openLogs.has(j.id)) card.append(el("pre", "log", openLogs.get(j.id)));
+  return card;
+}
+
+/* ---- recordings: a library of clips. Each card holds the original (and its edit) and every voice made from it ---- */
+const takeCards = new Map();   // take id -> card (see makeTake)
+const find = { q: "", tags: new Set() };          // search words; tag filters (lower case)
+const pitchText = p => p ? ` ${p > 0 ? "+" : ""}${p}` : "";
+const jsonPost = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function download(url, what) {
+  const a = el("a", "btn small", "Download");
+  a.href = url + (url.includes("?") ? "&" : "?") + "download=1"; a.title = "Download " + what + " (MP3)";
+  a.setAttribute("aria-label", "Download " + what);
+  return a;
+}
+function sourceRow(label, url, what) {
+  const row = el("div", "take src"), audio = el("audio"), acts = el("span", "vacts");
+  audio.controls = true; audio.preload = "none"; audio.src = url;
+  acts.append(download(url, what));
+  row.append(el("span", "take-label", label), audio, acts);
+  return row;
+}
+function highlight(text) {      // the title with the search words marked
+  const words = find.q.toLowerCase().split(/\s+/).filter(w => w && !w.startsWith("#"));
+  const lower = text.toLowerCase(), hits = [];
+  for (const w of words) for (let i = lower.indexOf(w); i >= 0; i = lower.indexOf(w, i + w.length)) hits.push([i, i + w.length]);
+  if (!hits.length) return [text];
+  hits.sort((a, b) => a[0] - b[0]);
+  const out = [];
+  let at = 0;
+  for (const [a, b] of hits) {
+    if (b <= at) continue;
+    if (a > at) out.push(text.slice(at, a));
+    out.push(el("mark", "", text.slice(Math.max(a, at), b)));
+    at = b;
+  }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
+function takeMatches(t, js) {
+  if ([...find.tags].some(f => !t.tags.some(x => x.toLowerCase() === f))) return false;
+  const words = find.q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = [t.title, ...t.tags.map(x => "#" + x), ...js.map(j => j.voice_name)].join("\n").toLowerCase();
+  return words.every(w => hay.includes(w));
+}
+function makeTake(id) {
+  const c = { id, el: el("div", "song clip"), rows: new Map(), jobs: [], take: null, srcRows: new Map(),
+              pickSig: "", tagSig: "", titleSig: "", renaming: false, tagInput: null };
+  const head = el("div", "row"), main = el("div", "clip-main"), actions = el("div", "actions");
+  c.title = el("div", "title editable");
+  c.title.tabIndex = 0; c.title.title = "Rename"; c.title.setAttribute("role", "button");
+  c.title.onclick = () => startRename(c);
+  c.title.onkeydown = e => { if (e.key === "Enter" || e.key === "F2") { e.preventDefault(); startRename(c); } };
+  c.meta = el("div", "meta");
+  c.tags = el("div", "tags");
+  c.addTag = el("button", "tag-add", "+ Tag");
+  c.addTag.onclick = () => startTagging(c);
+  main.append(c.title, c.meta, c.tags);
+  c.editBtn = button("Edit", "ghost", () => openEditor(c), "Trim, cut out parts and clean up the recording");
+  actions.append(c.editBtn, button("Delete", "ghost danger", () => deleteTake(c), "Delete the recording and every voice made from it"));
+  head.append(main, actions);
+  c.list = el("div", "versions");
+  c.pick = el("select", "addvoice");
+  c.pick.setAttribute("aria-label", "Make another version of this recording in a different voice");
+  c.pick.title = "Pick a voice to make another version (uses the pitch set above)";
+  c.pick.onchange = () => addVersion(c);
+  c.pickRow = el("div", "pick");
+  c.pickRow.append(c.pick);
+  c.el.append(head, c.list, c.pickRow);
+  return c;
+}
+function updateTake(c, t, js) {        // js: the clip's voices, in their order
+  c.take = t; c.jobs = js;
+  const tsig = t.title + "\u0001" + find.q;
+  if (!c.renaming && tsig !== c.titleSig) { c.titleSig = tsig; c.title.replaceChildren(...highlight(t.title)); }
+  const busy = js.filter(j => j.status === "queued" || j.status === "running").length;
+  const meta = [];
+  if (t.duration) meta.push(fmt(t.duration));
+  if (t.edited) meta.push(`edited to ${fmt(t.cut_duration || 0)}`);
+  meta.push(js.length ? plural(js.length, "voice", "voices") : "no voices yet");
+  if (busy) meta.push(`${busy} converting`);
+  c.meta.textContent = meta.join(" · ");
+  c.editBtn.hidden = !t.original;
+  drawCardTags(c);
+  const rows = [];
+  const srcRow = (key, make) => { if (!c.srcRows.has(key)) c.srcRows.set(key, make()); return c.srcRows.get(key); };
+  if (t.original) rows.push(srcRow("o", () => sourceRow("Original", `/api/takes/${t.id}/audio?which=original`, "the original recording")));
+  if (t.edited) rows.push(srcRow("e" + t.rev, () => sourceRow("Edited", `/api/takes/${t.id}/audio?which=edited&rev=${t.rev}`, "the edited recording")));
+  for (const k of [...c.srcRows.keys()]) if (!rows.includes(c.srcRows.get(k))) c.srcRows.delete(k);
+  rows.forEach((r, i) => r.classList.toggle("last-src", i === rows.length - 1));
+  const seen = new Set();
+  for (const j of js) {
+    seen.add(j.id);
+    const stale = j.rev !== t.rev && (j.status === "done" || j.status === "failed");
+    const sig = [j.status, j.step, stale, j.remaking, !!(t.original || t.edited), openLogs.get(j.id) || ""].join("|");
+    let r = c.rows.get(j.id);
+    if (!r || r.sig !== sig) { r = { el: buildVersion(j, c, stale), sig }; c.rows.set(j.id, r); }
+    const txt = r.el.querySelector(".vtxt");
+    if (txt) txt.replaceChildren(versionText(j));
+    rows.push(r.el);
+  }
+  for (const id of [...c.rows.keys()]) if (!seen.has(id)) c.rows.delete(id);
+  place(c.list, rows);
+  // the voice picker: rebuilt only when something in it changes, and never while it is open
+  c.pickRow.hidden = !(t.original || t.edited);
+  const made = new Set(js.filter(j => j.status !== "failed" && j.status !== "cancelled").map(j => j.voice));
+  const head = "+ Another voice" + (settings.pitch ? ` (${pitchText(settings.pitch).trim()} st)` : "");
+  const psig = head + "|" + state.voices.map(v => v.file + (made.has(v.file) ? "*" : "")).join("|");
+  if (psig !== c.pickSig && document.activeElement !== c.pick) {
+    c.pickSig = psig;
+    const first = new Option(head, "", true, true);
+    first.disabled = true;
+    c.pick.replaceChildren(first, ...state.voices.map(v => new Option(v.name + (made.has(v.file) ? "  ✓" : ""), v.file)));
+    c.pick.selectedIndex = 0;
+  }
+}
+function buildVersion(j, c, stale) {
+  const row = el("div", "take " + j.status), acts = el("span", "vacts");
+  const label = el("span", "take-label", j.voice_name + pitchText(j.pitch));
+  label.title = describe(j);
+  if (j.remaking) label.append(el("small", "", "updating…"));
+  else if (stale) label.append(el("small", "", j.rev ? "older edit" : "unedited"));
+  row.append(label);
+  const remove = button("×", "ghost danger icon", () => {
+    openLogs.delete(j.id);
+    api(`/api/jobs/${j.id}`, { method: "DELETE" }).then(refresh).catch(e => toast(e.message, true));
+  }, "Delete this version");
+  remove.setAttribute("aria-label", `Delete the ${j.voice_name} version`);
+  const canMake = !!(c.take.original || c.take.edited);
+  if (j.status === "done") {
+    const url = `/api/jobs/${j.id}/audio`, audio = el("audio");
+    audio.controls = true; audio.preload = "none"; audio.src = url;
+    if (stale && !j.remaking && canMake)
+      acts.append(button("Update", "ghost", () => remakeVersion(j, c), "Make this voice again from the recording as it is now"));
+    acts.append(download(url, `the ${j.voice_name} version`), remove);
+    row.append(audio, acts);
+    // just recorded or just asked for in this tab: play it, unless it finished a while ago in the other mode
+    if (autoplay.delete(j.id) && Date.now() / 1000 + skew - j.finished < 60) audio.play().catch(() => {});
+  } else {
+    const st = el("span", "vstat");
+    if (j.status === "queued" || j.status === "running") {
+      st.append(el("span", "vbar" + (j.status === "running" ? " on" : "")));
+      acts.append(button("Cancel", "ghost danger", () =>
+        api(`/api/jobs/${j.id}/cancel`, { method: "POST" }).then(refresh).catch(e => toast(e.message, true))));
+    } else {
+      if (j.status === "failed") acts.append(button("Details", "ghost", () => toggleLog(j.id)));
+      if (canMake && !j.remaking) acts.append(button("Retry", "ghost", () => remakeVersion(j, c), "Run this voice again"));
+      acts.append(remove);
+    }
+    st.append(el("span", "vtxt"));
+    row.append(st, acts);
+  }
+  if (openLogs.has(j.id)) row.append(el("pre", "log", openLogs.get(j.id)));
+  return row;
+}
+function versionText(j) {
+  const f = document.createDocumentFragment();
+  if (j.status === "queued") f.append("Waiting for a free GPU");
+  else if (j.status === "running") {
+    const names = STEP_NAMES.voice;
+    f.append(el("b", "", (names[j.step - 1] && j.steps === names.length ? names[j.step - 1] : j.stage) + "…"),
+      " " + fmt(Date.now() / 1000 + skew - j.started));
+  } else if (j.status === "failed") f.append(el("span", "err", "Failed"));
+  else if (j.status === "cancelled") f.append("Cancelled");
+  return f;
+}
+function newVersion(c, params) {
+  return api(`/api/takes/${c.id}/versions?` + params, { method: "POST" })
+    .then(n => { if (n.id) autoplay.add(n.id); return refresh(); })
+    .catch(e => toast(e.message, true));
+}
+function addVersion(c) {
+  const voice = c.pick.value;
+  c.pick.selectedIndex = 0;
+  c.pick.blur();
+  if (!voice) return;
+  const q = query();
+  q.set("voice", voice);
+  newVersion(c, q);
+}
+function remakeVersion(j, c) {         // the same voice and settings, from the recording as it is now; replaces j
+  newVersion(c, new URLSearchParams({ voice: j.voice, pitch: j.pitch, index_rate: j.index_rate, backing: 0, replaces: j.id }));
+}
+function deleteTake(c) {
+  const n = c.jobs.length;
+  if (!confirm(`Delete "${c.take.title}"?\n\nThis removes the original recording` + (n ? ` and ${plural(n, "voice", "voices")} made from it.` : "."))) return;
+  for (const j of c.jobs) openLogs.delete(j.id);
+  api(`/api/takes/${c.id}`, { method: "DELETE" }).then(refresh).catch(e => toast(e.message, true));
+}
+
+/* renaming and tags */
+function startRename(c) {
+  if (c.renaming) return;
+  c.renaming = true;
+  const input = el("input", "title-input");
+  input.value = c.take.title; input.maxLength = 120; input.setAttribute("aria-label", "Recording name");
+  c.title.replaceWith(input);
+  input.focus(); input.select();
+  let done = false;
+  const finish = (save, refocus) => {
+    if (done) return;
+    done = true;
+    const v = input.value.replace(/\s+/g, " ").trim();
+    input.replaceWith(c.title);
+    c.renaming = false;
+    if (save && v && v !== c.take.title) {
+      c.take.title = v;
+      jsonPost(`/api/takes/${c.id}`, { title: v }).then(refresh).catch(e => toast(e.message, true));
+    }
+    c.titleSig = "";
+    c.title.replaceChildren(...highlight(c.take.title));
+    if (refocus) c.title.focus();
+  };
+  input.onkeydown = e => {
+    if (e.key === "Enter") { e.preventDefault(); finish(true, true); }
+    else if (e.key === "Escape") { e.preventDefault(); finish(false, true); }
+  };
+  input.onblur = () => finish(true, false);
+}
+function drawCardTags(c) {
+  const t = c.take, sig = t.tags.join("\u0001") + "|" + [...find.tags].join("\u0001");
+  if (sig === c.tagSig && c.tags.lastChild) return;
+  c.tagSig = sig;
+  const tail = c.tagInput || c.addTag;
+  if (tail.parentNode !== c.tags) c.tags.append(tail);
+  while (c.tags.firstChild !== tail) c.tags.firstChild.remove();     // never touch the tag box while typing in it
+  for (const tag of t.tags) {
+    const chip = el("span", "tag on-card" + (find.tags.has(tag.toLowerCase()) ? " hit" : ""));
+    const name = el("button", "tag-name", "#" + tag);
+    name.title = `Show only recordings tagged "${tag}"`;
+    name.onclick = () => { find.tags.add(tag.toLowerCase()); drawSongs(); };
+    const x = el("button", "x", "×");
+    x.title = "Remove this tag"; x.setAttribute("aria-label", `Remove the tag ${tag}`);
+    x.onclick = () => saveTags(c, t.tags.filter(y => y !== tag));
+    chip.append(name, x);
+    c.tags.insertBefore(chip, tail);
+  }
+}
+function startTagging(c) {
+  if (c.tagInput) return c.tagInput.focus();
+  const input = el("input", "tag-input");
+  input.placeholder = "Add a tag"; input.maxLength = 32; input.setAttribute("list", "tagList");
+  input.setAttribute("aria-label", "New tag (Enter adds it, Esc closes)");
+  c.tagInput = input;
+  c.addTag.replaceWith(input);
+  input.focus();
+  const add = () => {
+    const names = input.value.split(",").map(s => s.replace(/^#+/, "").trim()).filter(Boolean);
+    input.value = "";
+    if (names.length) saveTags(c, [...c.take.tags, ...names]);
+  };
+  input.onkeydown = e => {
+    if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); }
+    else if (e.key === "Escape") { e.preventDefault(); input.value = ""; input.blur(); }
+    else if (e.key === "Backspace" && !input.value && c.take.tags.length) saveTags(c, c.take.tags.slice(0, -1));
+  };
+  input.onblur = () => {
+    add();
+    c.tagInput = null;
+    input.replaceWith(c.addTag);
+  };
+}
+function saveTags(c, tags) {
+  const seen = new Set();
+  tags = tags.map(x => x.replace(/[,#]/g, "").replace(/\s+/g, " ").trim().slice(0, 32))
+    .filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
+  c.take.tags = tags;              // show it now; the server's answer follows with the next refresh
+  drawCardTags(c);
+  jsonPost(`/api/takes/${c.id}`, { tags }).then(refresh).catch(e => { toast(e.message, true); refresh(); });
+}
+
+/* the search bar and the tag filters */
+let tagbarSig = "";
+function drawTagbar(all) {
+  const counts = new Map();
+  for (const t of all) for (const tag of t.tags) {
+    const k = tag.toLowerCase(), e = counts.get(k) || { name: tag, n: 0 };
+    e.n++; counts.set(k, e);
+  }
+  for (const k of [...find.tags]) if (!counts.has(k)) find.tags.delete(k);
+  const list = [...counts].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]));
+  const sig = list.map(([k, e]) => `${e.name}:${e.n}:${find.tags.has(k)}`).join("|");
+  if (sig === tagbarSig) return;
+  tagbarSig = sig;
+  $("tagbar").replaceChildren(...list.map(([k, e]) => {
+    const b = el("button", "tag");
+    b.append("#" + e.name, el("small", "", String(e.n)));
+    b.setAttribute("aria-pressed", find.tags.has(k));
+    b.onclick = () => { find.tags.has(k) ? find.tags.delete(k) : find.tags.add(k); drawSongs(); };
+    return b;
+  }));
+  $("tagbar").hidden = !list.length;
+  $("tagList").replaceChildren(...list.map(([, e]) => new Option(e.name)));
+}
+const noMatch = el("div", "empty");
+function drawNoMatch() {
+  const clear = button("Clear the search", "ghost", () => { find.q = ""; find.tags.clear(); $("q").value = ""; drawSongs(); });
+  noMatch.replaceChildren(el("div", "", "No recordings match" + (find.q ? ` "${find.q.trim()}"` : "")
+    + (find.tags.size ? ` with ${[...find.tags].map(t => "#" + t).join(" ")}` : "") + "."), clear);
+}
+function drawTakes(want) {     // returns true when recordings exist but the search hides them all
+  const byTake = new Map();
+  for (const j of state.jobs) {
+    if (j.kind !== "voice") continue;
+    const id = j.take || j.id;
+    if (!byTake.has(id)) byTake.set(id, []);
+    byTake.get(id).push(j);
+  }
+  const all = [...(state.takes || [])];
+  for (const [id, js] of byTake)           // a voice whose clip isn't listed (shouldn't happen): still show it
+    if (!all.some(t => t.id === id))
+      all.push({ id, title: js[0].title, tags: [], created: Math.min(...js.map(j => j.created)), rev: 0,
+                 original: false, edited: false, duration: null });
+  all.sort((a, b) => b.created - a.created);
+  let shown = 0;
+  for (const t of all) {
+    const js = (byTake.get(t.id) || []).sort((a, b) => a.order - b.order || a.created - b.created);
+    let c = takeCards.get(t.id);
+    if (!c) { c = makeTake(t.id); takeCards.set(t.id, c); }
+    if (!takeMatches(t, js)) continue;
+    updateTake(c, t, js);
+    want.push(c.el);
+    shown++;
+  }
+  for (const id of [...takeCards.keys()]) if (!all.some(t => t.id === id)) takeCards.delete(id);
+  const filtering = !!(find.q.trim() || find.tags.size);
+  $("listCount").textContent = filtering ? `${shown} of ${all.length}` : all.length ? plural(all.length, "recording", "recordings") : "";
+  drawTagbar(all);
+  if (filtering && !shown && all.length) { drawNoMatch(); want.push(noMatch); }
+  return false;
+}
+function place(box, nodes) {   // only touch the DOM where the order really changed, so what is playing keeps playing
+  nodes.forEach((node, i) => { if (box.children[i] !== node) box.insertBefore(node, box.children[i] || null); });
+  while (box.children.length > nodes.length) box.lastChild.remove();
+}
+$("q").addEventListener("input", e => { find.q = e.target.value; drawSongs(); });
+$("q").addEventListener("keydown", e => { if (e.key === "Escape" && e.target.value) { e.preventDefault(); e.target.value = ""; find.q = ""; drawSongs(); } });
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && settings.mode === "mic" && !$("editor").open && !e.target.closest("input, textarea, select")) {
+    e.preventDefault(); $("q").focus();
+  }
+});
+
+/* ---- the editor: trim, cut out parts, clean up. Times are seconds into the original; nothing is changed until Save ---- */
+const CLEAN_KEYS = ["denoise", "rumble", "pauses", "level"];
+const dlg = $("editor"), cv = $("edCanvas");
+const ed = { c: null, buf: null, keep: [], sel: null, pos: 0, undo: [], clean: {}, init: "", play: null, drag: null,
+             peaks: null, w: 0, h: 0, col: {}, previewUrl: null, previewSig: "", saving: false };
+let actx = null;
+const audioCtx = () => actx || (actx = new (window.AudioContext || window.webkitAudioContext)());
+const edDur = () => ed.buf ? ed.buf.duration : 0;
+const total = keep => keep.reduce((s, [a, b]) => s + b - a, 0);
+const fmtT = s => { s = Math.max(0, s); const m = Math.floor(s / 60); return m + ":" + (s - m * 60).toFixed(1).padStart(4, "0"); };
+const editSig = () => JSON.stringify([ed.keep.map(([a, b]) => [+a.toFixed(3), +b.toFixed(3)]), CLEAN_KEYS.map(k => !!ed.clean[k])]);
+const dirty = () => !!ed.buf && editSig() !== ed.init;
+function normalize(keep) {
+  const out = [];
+  for (const [a, b] of [...keep].sort((x, y) => x[0] - y[0])) {
+    if (b - a < 0.02) continue;
+    if (out.length && a <= out[out.length - 1][1] + 0.005) out[out.length - 1][1] = Math.max(out[out.length - 1][1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+const cutOut = (keep, a, b) => normalize(keep.flatMap(([s, e]) => e <= a || s >= b ? [[s, e]] : [...(s < a ? [[s, a]] : []), ...(e > b ? [[b, e]] : [])]));
+const keepOnly = (keep, a, b) => normalize(keep.map(([s, e]) => [Math.max(s, a), Math.min(e, b)]).filter(([s, e]) => e > s));
+const restore = (keep, a, b) => normalize([...keep, [a, b]]);
+function change(next, quiet) {
+  if (total(next) < 0.3) { if (!quiet) toast("Keep at least a third of a second.", true); return false; }
+  stopPlay();
+  ed.undo.push(ed.keep);
+  ed.keep = next;
+  if (ed.pos < next[0][0] || ed.pos > next[next.length - 1][1]) ed.pos = next[0][0];
+  drawEd();
+  return true;
+}
+function trimStart(base, t) {
+  t = Math.max(0, Math.min(t, base[base.length - 1][1] - 0.3));
+  return t <= base[0][0] ? normalize([[t, base[0][1]], ...base.slice(1)]) : keepOnly(base, t, Infinity);
+}
+function trimEnd(base, t) {
+  t = Math.min(edDur(), Math.max(t, base[0][0] + 0.3));
+  const last = base[base.length - 1];
+  return t >= last[1] ? normalize([...base.slice(0, -1), [last[0], t]]) : keepOnly(base, -Infinity, t);
+}
+
+async function openEditor(c) {
+  const t = c.take;
+  stopPlay();
+  Object.assign(ed, { c, buf: null, sel: null, pos: 0, undo: [], drag: null, peaks: null, saving: false,
+                      keep: t.edit ? t.edit.keep.map(p => [...p]) : null,
+                      clean: Object.fromEntries(CLEAN_KEYS.map(k => [k, !!(t.edit && t.edit[k])])) });
+  $("edTitle").textContent = t.title;
+  for (const box of dlg.querySelectorAll("[data-clean]")) box.checked = ed.clean[box.dataset.clean];
+  const n = c.jobs.filter(j => j.status === "done" || j.status === "failed").length;
+  $("edRemakeOpt").hidden = !n;
+  $("edRemakeText").textContent = n === 1 ? "Update its voice too" : `Update its ${n} voices too`;
+  $("edRemake").checked = true;
+  resetPreview();
+  $("edMsg").textContent = "Loading the recording…";
+  $("edMsg").hidden = false;
+  dlg.showModal();
+  drawEd();
+  try {
+    const r = await fetch(`/api/takes/${t.id}/wave`);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+    const buf = await audioCtx().decodeAudioData(await r.arrayBuffer());
+    if (ed.c !== c || !dlg.open) return;
+    ed.buf = buf;
+    ed.keep = ed.keep ? normalize(ed.keep.map(([a, b]) => [Math.min(a, buf.duration), Math.min(b, buf.duration)])) : [];
+    if (!ed.keep.length) ed.keep = [[0, buf.duration]];
+    ed.pos = ed.keep[0][0];
+    ed.init = editSig();
+    $("edMsg").hidden = true;
+    sizeCanvas();
+    drawEd();
+    $("edWave").focus();
+  } catch (e) {
+    $("edMsg").textContent = "Couldn't load the recording: " + e.message;
+  }
+}
+function closeEditor() {
+  stopPlay();
+  resetPreview();
+  ed.c = null; ed.buf = null; ed.peaks = null;
+  if (dlg.open) dlg.close();
+}
+function askClose() {
+  if (ed.saving) return;
+  if (dirty() && !confirm("Discard your changes to this recording?")) return;
+  closeEditor();
+}
+function resetPreview() {
+  const a = $("edAudio");
+  a.pause(); a.removeAttribute("src"); a.hidden = true;
+  if (ed.previewUrl) URL.revokeObjectURL(ed.previewUrl);
+  ed.previewUrl = null; ed.previewSig = "";
+  $("edHearNote").textContent = "With the cuts and the cleanup, just as Save will make it";
+}
+
+/* drawing */
+function readColors() {
+  const s = getComputedStyle(document.documentElement), v = n => s.getPropertyValue(n).trim();
+  ed.col = { kept: v("--accent"), cut: v("--line-2"), cutBg: v("--panel-2"), text: v("--text"), faint: v("--faint"),
+             sel: v("--accent-soft"), line: v("--line"), bg: v("--bg") };
+}
+function sizeCanvas() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  ed.w = Math.max(1, Math.round(r.width)); ed.h = Math.max(1, Math.round(r.height));
+  cv.width = Math.round(ed.w * dpr); cv.height = Math.round(ed.h * dpr);
+  cv.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+  readColors();
+  ed.peaks = ed.buf ? peaks(ed.buf, ed.w) : null;
+}
+function peaks(buf, cols) {
+  const data = buf.getChannelData(0), n = data.length, out = new Float32Array(cols * 2);
+  let m = 0;
+  for (let i = 0; i < cols; i++) {
+    const a = Math.floor(i * n / cols), b = Math.max(a + 1, Math.floor((i + 1) * n / cols));
+    let lo = 0, hi = 0;
+    for (let k = a; k < b; k++) { const x = data[k]; if (x < lo) lo = x; else if (x > hi) hi = x; }
+    out[2 * i] = lo; out[2 * i + 1] = hi;
+    m = Math.max(m, hi, -lo);
+  }
+  const g = m > 0 ? Math.min(0.94 / m, 12) : 1;          // quiet recordings still fill the view
+  for (let i = 0; i < out.length; i++) out[i] *= g;
+  return out;
+}
+const RULER = 20;
+function niceStep(D, W) {
+  const want = D / Math.max(1, W / 76);
+  return [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(s => s >= want) || 1200;
+}
+function drawWave() {
+  const g = cv.getContext("2d"), W = ed.w, H = ed.h, D = edDur(), col = ed.col;
+  g.clearRect(0, 0, W, H);
+  if (!ed.peaks || !D) return;
+  const wh = H - RULER, mid = wh / 2, X = t => t / D * W;
+  g.fillStyle = col.cutBg;                                   // cut parts: shaded, waveform greyed
+  let at = 0;
+  for (const [a, b] of ed.keep) { g.fillRect(X(at), 0, X(a) - X(at), wh); at = b; }
+  g.fillRect(X(at), 0, W - X(at), wh);
+  if (ed.sel) { g.fillStyle = col.sel; g.fillRect(X(ed.sel[0]), 0, Math.max(1, X(ed.sel[1]) - X(ed.sel[0])), wh); }
+  let k = 0;
+  for (let i = 0; i < W; i++) {
+    const t = (i + 0.5) / W * D;
+    while (k < ed.keep.length - 1 && t >= ed.keep[k][1]) k++;
+    const kept = t >= ed.keep[k][0] && t < ed.keep[k][1];
+    const y1 = mid - ed.peaks[2 * i + 1] * (mid - 6), y2 = mid - ed.peaks[2 * i] * (mid - 6);
+    g.fillStyle = kept ? col.kept : col.cut;
+    g.fillRect(i, y1, 1, Math.max(1, y2 - y1));
+  }
+  g.fillStyle = col.line;
+  g.fillRect(0, mid, W, 0.5);
+  if (ed.sel) {
+    g.fillStyle = col.kept;
+    for (const t of ed.sel) g.fillRect(Math.round(X(t)) - 0.5, 0, 1, wh);
+  }
+  for (const [t, side] of [[ed.keep[0][0], 1], [ed.keep[ed.keep.length - 1][1], -1]]) {   // trim handles
+    const x = Math.round(X(t));
+    g.fillStyle = col.kept;
+    g.fillRect(x - (side > 0 ? 0 : 2), 0, 2, wh);
+    g.beginPath();
+    g.roundRect(side > 0 ? x : x - 10, mid - 16, 10, 32, side > 0 ? [0, 5, 5, 0] : [5, 0, 0, 5]);
+    g.fill();
+    g.fillStyle = col.bg;
+    for (const dy of [-5, 0, 5]) g.fillRect(side > 0 ? x + 3 : x - 7, mid + dy - 0.5, 4, 1);
+  }
+  g.fillStyle = col.text;                                    // playhead
+  g.fillRect(Math.round(X(ed.pos)) - 0.75, 0, 1.5, wh);
+  g.fillStyle = col.line;                                    // ruler
+  g.fillRect(0, wh, W, 1);
+  const step = niceStep(D, W);
+  g.font = "11px ui-sans-serif, system-ui, sans-serif";
+  g.textBaseline = "middle";
+  for (let t = 0; t <= D + 1e-6; t += step) {
+    const x = Math.round(X(t));
+    g.fillStyle = col.line; g.fillRect(x, wh, 1, 5);
+    if (x < W - 34) { g.fillStyle = col.faint; g.fillText(step < 1 ? t.toFixed(1) + "s" : fmt(t), x + 4, wh + RULER / 2 + 1); }
+  }
+}
+function drawEd(fast) {
+  drawWave();
+  $("edTime").textContent = fmtT(ed.pos);
+  const playLabel = ed.play ? "Pause" : ed.sel ? "Play selection" : "Play";
+  if ($("edPlay").lastChild.textContent !== playLabel) $("edPlay").lastChild.textContent = playLabel;
+  $("edPlay").classList.toggle("on", !!ed.play);
+  if (fast) return;
+  const D = edDur(), kept = total(ed.keep || []);
+  $("edLen").textContent = !D ? "" : kept < D - 0.05 ? `${fmtT(kept)} kept of ${fmtT(D)}` : `${fmtT(D)} long`;
+  $("edPlay").disabled = !ed.buf;
+  $("edUndo").disabled = !ed.undo.length;
+  $("edReset").disabled = !ed.buf || (ed.keep.length === 1 && ed.keep[0][0] === 0 && ed.keep[0][1] >= D - 0.001 && !CLEAN_KEYS.some(k => ed.clean[k]));
+  $("edSave").disabled = ed.saving || !dirty();
+  $("edHear").disabled = !ed.buf;
+  if (ed.previewSig && ed.previewSig !== editSig()) $("edHearNote").textContent = "Changed since: play it again to hear the latest";
+  drawSelBar();
+}
+function drawSelBar() {
+  const box = $("edSel"), spacer = () => el("span", "spacer");
+  if (!ed.buf) return box.replaceChildren();
+  if (ed.sel) {
+    const [a, b] = ed.sel, hasCut = total(keepOnly(ed.keep, a, b)) < b - a - 0.01, info = el("span", "ed-info");
+    info.append(el("b", "", `${fmtT(a)} – ${fmtT(b)}`), ` · ${(b - a).toFixed(1)} s`);
+    const actions = [
+      button("Cut it out", "danger", () => { if (change(cutOut(ed.keep, a, b))) { ed.sel = null; drawEd(); } }, "Remove the selection (Delete)"),
+      button("Keep only this", "", () => { if (change(keepOnly(ed.keep, a, b))) { ed.sel = null; ed.pos = ed.keep[0][0]; drawEd(); } }, "Trim to the selection"),
+    ];
+    if (hasCut) actions.push(button("Restore", "", () => { change(restore(ed.keep, a, b)); ed.sel = null; drawEd(); }, "Bring back what was cut here"));
+    const clear = button("×", "ghost icon", () => { ed.sel = null; drawEd(); }, "Clear the selection (Esc)");
+    clear.setAttribute("aria-label", "Clear the selection");
+    box.replaceChildren(info, spacer(), ...actions, clear);
+  } else {
+    box.replaceChildren(el("span", "ed-hint", "Drag across the waveform to select a part. Drag the orange edges to trim."), spacer(),
+      button("Trim silence", "", autoTrim, "Trim the quiet parts at the start and the end"));
+  }
+}
+
+/* playback: the kept parts back to back (or just the selection), from the playhead */
+function startPlay() {
+  stopPlay();
+  if (!ed.buf) return;
+  const ctx = audioCtx();
+  ctx.resume();
+  let ranges;
+  if (ed.sel) ranges = [ed.sel];
+  else {
+    let from = ed.pos;
+    if (from >= ed.keep[ed.keep.length - 1][1] - 0.05) from = ed.keep[0][0];
+    ranges = ed.keep.map(([a, b]) => [Math.max(a, from), b]).filter(([a, b]) => b - a > 0.01);
+  }
+  if (!ranges.length) return;
+  for (const a of document.querySelectorAll("audio")) a.pause();
+  let at = ctx.currentTime + 0.03;
+  const sched = ranges.map(([a, b]) => {
+    const s = ctx.createBufferSource();
+    s.buffer = ed.buf; s.connect(ctx.destination); s.start(at, a, b - a);
+    const x = { s, at, a, b };
+    at += b - a;
+    return x;
+  });
+  ed.play = { sched, ctx };
+  sched[sched.length - 1].s.onended = () => {
+    if (ed.play && ed.play.sched === sched) { ed.pos = ed.sel ? ed.sel[0] : sched[sched.length - 1].b; stopPlay(); }
+  };
+  requestAnimationFrame(tick);
+  drawEd();
+}
+function stopPlay() {
+  if (!ed.play) return;
+  for (const x of ed.play.sched) { x.s.onended = null; try { x.s.stop(); } catch {} }
+  ed.play = null;
+  if (dlg.open) drawEd();
+}
+function tick() {
+  if (!ed.play) return;
+  const now = ed.play.ctx.currentTime;
+  for (const x of ed.play.sched) if (now >= x.at && now < x.at + (x.b - x.a)) { ed.pos = x.a + (now - x.at); break; }
+  drawEd(true);
+  requestAnimationFrame(tick);
+}
+const togglePlay = () => ed.play ? stopPlay() : startPlay();
+function seek(t) {
+  const playing = !!ed.play;
+  stopPlay();
+  ed.pos = t;
+  if (playing) startPlay(); else drawEd();
+}
+function autoTrim() {
+  const data = ed.buf.getChannelData(0), sr = ed.buf.sampleRate, win = Math.round(sr * 0.02), n = Math.floor(data.length / win);
+  const db = new Float32Array(n);
+  let peak = -120;
+  for (let i = 0; i < n; i++) {
+    let s = 0;
+    for (let k = i * win; k < (i + 1) * win; k++) s += data[k] * data[k];
+    db[i] = 10 * Math.log10(s / win + 1e-12);
+    peak = Math.max(peak, db[i]);
+  }
+  const th = Math.max(peak - 32, -62);
+  let a = 0, b = n - 1;
+  while (a < n && db[a] < th) a++;
+  while (b > a && db[b] < th) b--;
+  if (a >= b) return toast("Couldn't tell where the sound starts.", true);
+  const next = keepOnly(ed.keep, Math.max(0, a * win / sr - 0.15), Math.min(edDur(), (b + 1) * win / sr + 0.25));
+  const gone = total(ed.keep) - total(next);
+  if (gone < 0.05) return toast("There's no silence to trim at the ends.");
+  if (change(next)) toast(`Trimmed ${gone.toFixed(1)} s of silence.`);
+}
+
+/* pointer: drag the edges to trim, drag across to select, click to move the playhead */
+const tAt = e => { const r = cv.getBoundingClientRect(); return Math.max(0, Math.min(edDur(), (e.clientX - r.left) / r.width * edDur())); };
+const xAt = e => e.clientX - cv.getBoundingClientRect().left;
+function grab(e) {
+  if (!ed.buf) return null;
+  const px = xAt(e), X = t => t / edDur() * ed.w, reach = e.pointerType === "touch" ? 18 : 10;
+  const ds = Math.abs(px - X(ed.keep[0][0])), de = Math.abs(px - X(ed.keep[ed.keep.length - 1][1]));
+  if (Math.min(ds, de) > reach) return null;
+  return ds <= de ? "start" : "end";
+}
+cv.addEventListener("pointerdown", e => {
+  if (!ed.buf || e.button > 0) return;
+  e.preventDefault();
+  cv.setPointerCapture(e.pointerId);
+  const kind = grab(e) || "select";
+  ed.drag = { kind, x0: xAt(e), t0: tAt(e), base: ed.keep, moved: false, wasPlaying: !!ed.play };
+  if (kind !== "select") stopPlay();
+});
+cv.addEventListener("pointermove", e => {
+  const d = ed.drag;
+  if (!d) { cv.style.cursor = grab(e) ? "ew-resize" : "text"; return; }
+  if (Math.abs(xAt(e) - d.x0) > 3) d.moved = true;
+  if (!d.moved) return;
+  const t = tAt(e);
+  if (d.kind === "start" || d.kind === "end") {
+    const next = d.kind === "start" ? trimStart(d.base, t) : trimEnd(d.base, t);
+    if (total(next) >= 0.3) ed.keep = next;
+    ed.pos = d.kind === "start" ? ed.keep[0][0] : Math.min(ed.pos, ed.keep[ed.keep.length - 1][1]);
+  } else ed.sel = [Math.min(d.t0, t), Math.max(d.t0, t)];
+  drawEd();
+});
+function endDrag(e) {
+  const d = ed.drag;
+  ed.drag = null;
+  if (!d) return;
+  if (d.kind !== "select") {
+    if (d.moved && JSON.stringify(ed.keep) !== JSON.stringify(d.base)) { ed.undo.push(d.base); if (ed.pos < ed.keep[0][0]) ed.pos = ed.keep[0][0]; }
+    else if (!d.moved) { ed.sel = null; seek(d.t0); return; }
+  } else if (!d.moved) { ed.sel = null; seek(d.t0); return; }
+  else if (ed.sel && ed.sel[1] - ed.sel[0] < 0.03) ed.sel = null;
+  drawEd();
+}
+cv.addEventListener("pointerup", endDrag);
+cv.addEventListener("pointercancel", () => { ed.drag = null; drawEd(); });
+new ResizeObserver(() => { if (dlg.open && ed.buf) { sizeCanvas(); drawEd(); } }).observe(cv);
+matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (dlg.open) { readColors(); drawEd(); } });
+
+$("edPlay").onclick = togglePlay;
+$("edUndo").onclick = () => { if (!ed.undo.length) return; stopPlay(); ed.keep = ed.undo.pop(); ed.sel = null; drawEd(); };
+$("edReset").onclick = () => {              // back to the whole original, no cleanup (Undo brings the cuts back)
+  stopPlay();
+  const whole = [[0, edDur()]];
+  if (JSON.stringify(ed.keep) !== JSON.stringify(whole)) { ed.undo.push(ed.keep); ed.keep = whole; }
+  for (const k of CLEAN_KEYS) ed.clean[k] = false;
+  for (const box of dlg.querySelectorAll("[data-clean]")) box.checked = false;
+  ed.sel = null; ed.pos = 0;
+  drawEd();
+};
+for (const box of dlg.querySelectorAll("[data-clean]")) box.onchange = () => { ed.clean[box.dataset.clean] = box.checked; drawEd(); };
+$("edClose").onclick = askClose;
+$("edCancel").onclick = askClose;
+dlg.addEventListener("cancel", e => {         // Esc: clear the selection first, then ask before dropping changes
+  e.preventDefault();
+  if (ed.sel) { ed.sel = null; drawEd(); } else askClose();
+});
+dlg.addEventListener("click", e => {          // a click on the backdrop (outside the box) closes it
+  const r = dlg.getBoundingClientRect();
+  if (e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) askClose();
+});
+dlg.addEventListener("keydown", e => {
+  const typing = e.target.closest("input:not([type=checkbox]), textarea, select");
+  if (typing) return;
+  if (e.key === " " && !e.target.closest("button, audio, label")) { e.preventDefault(); togglePlay(); }
+  else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && e.target === $("edWave") && ed.buf) {
+    e.preventDefault();
+    seek(Math.max(0, Math.min(edDur(), ed.pos + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 5 : 0.5))));
+  }
+  else if ((e.key === "Delete" || e.key === "Backspace") && ed.sel) { e.preventDefault(); if (change(cutOut(ed.keep, ed.sel[0], ed.sel[1]))) { ed.sel = null; drawEd(); } }
+  else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); $("edUndo").click(); }
+});
+$("edHear").onclick = async () => {
+  const sig = editSig(), btn = $("edHear");
+  stopPlay();
+  btn.disabled = true; btn.textContent = "Rendering…";
+  try {
+    const r = await fetch(`/api/takes/${ed.c.id}/preview`, { method: "POST", headers: { "Content-Type": "application/json" },
+                                                            body: JSON.stringify({ keep: ed.keep, ...ed.clean }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+    const blob = await r.blob();
+    if (!dlg.open) return;
+    if (ed.previewUrl) URL.revokeObjectURL(ed.previewUrl);
+    ed.previewUrl = URL.createObjectURL(blob); ed.previewSig = sig;
+    const a = $("edAudio");
+    a.src = ed.previewUrl; a.hidden = false;
+    a.play().catch(() => {});
+    $("edHearNote").textContent = "";
+  } catch (e) { toast("Couldn't render it: " + e.message, true); }
+  finally { btn.textContent = "Hear the result"; drawEd(); }
+};
+$("edSave").onclick = async () => {
+  if (!dirty() || ed.saving) return;
+  const c = ed.c, remake = !$("edRemakeOpt").hidden && $("edRemake").checked;
+  ed.saving = true;
+  $("edSave").textContent = "Saving…";
+  drawEd();
+  try {
+    const r = await jsonPost(`/api/takes/${c.id}/edit`, { keep: ed.keep, ...ed.clean, remake });
+    ed.saving = false;
+    closeEditor();
+    toast((r.edited ? "Saved the edit." : "Back to the original recording.")
+      + (r.remade ? ` Updating ${plural(r.remade, "voice", "voices")}…` : ""));
+    refresh();
+  } catch (e) {
+    ed.saving = false;
+    toast(e.message, true);
+  } finally {
+    $("edSave").textContent = "Save";
+    if (dlg.open) drawEd();
+  }
+};
+function metaText(j) {
+  const now = Date.now() / 1000 + skew;
+  const meta = document.createDocumentFragment();
+  meta.append(describe(j) + " · ");
+  if (j.status === "queued") meta.append("Waiting for a free GPU");
+  else if (j.status === "running") {
+    const names = STEP_NAMES[j.kind] || STEP_NAMES.song;
+    const b = el("b", "", (names[j.step - 1] && j.steps === names.length ? names[j.step - 1] : j.stage) + "…");
+    meta.append(b, " " + fmt(now - j.started));
+  } else if (j.status === "done") meta.append(el("span", "ok", "Done"), " in " + fmt(j.finished - j.started));
+  else if (j.status === "failed") meta.append(el("span", "err", "Failed"));
+  else meta.append("Cancelled");
+  return meta;
+}
+async function toggleLog(id) {
+  if (openLogs.has(id)) openLogs.delete(id);
+  else {
+    try { const r = await api(`/api/jobs/${id}/log`); openLogs.set(id, r.error || r.log.join("\n") || "No details recorded."); }
+    catch (e) { return toast(e.message, true); }
+  }
+  drawSongs();
+}
+function drawUpload(id) {
+  const u = uploads.get(id), node = document.querySelector(`[data-upload="${id}"]`);
+  if (!u || !node) return;
+  const pct = u.total ? Math.round(100 * u.sent / u.total) : 0;
+  node.querySelector(".meta").textContent = pct >= 100 ? "Uploaded, queueing…" : `Uploading… ${pct}%`;
+  node.querySelector(".bar b").style.width = pct + "%";
+}
+function drawSongs() {
+  const box = $("songs"), want = [], kind = kindNow();
+  for (const [id, u] of uploads) {
+    if (u.kind !== kind) continue;
+    let node = box.querySelector(`[data-upload="${id}"]`);
+    if (!node) {
+      node = el("div", "song"); node.dataset.upload = id;
+      const bar = el("div", "bar upload"), i = el("i"); i.append(el("b")); bar.append(i);
+      node.append(el("div", "title", u.name), el("div", "meta", "Uploading…"), bar);
+    }
+    want.push(node);
+  }
+  for (const d of state.downloads || []) {
+    if (d.kind !== kind) continue;
+    let node = box.querySelector(`[data-download="${d.id}"]`);
+    if (!node || node.classList.contains("failed") !== !!d.error) node = downloadCard(d);
+    drawDownload(node, d);
+    want.push(node);
+  }
+  const seen = new Set();
+  if (kind === "voice") drawTakes(want);
+  for (const j of state.jobs) {
+    seen.add(j.id);
+    if (kind === "voice" || (j.kind || "song") !== kind) continue;
+    const sig = [j.status, j.step, j.steps, j.rerunnable, openLogs.get(j.id) || ""].join("|");
+    let c = cards.get(j.id);
+    if (!c || c.sig !== sig) { c = { el: buildCard(j), sig }; cards.set(j.id, c); }
+    c.el.querySelector(".meta").replaceChildren(metaText(j));
+    want.push(c.el);
+  }
+  for (const id of [...cards.keys()]) if (!seen.has(id)) cards.delete(id);
+  if (!want.length) want.push(el("div", "empty", kind === "voice"
+    ? "No recordings yet. Press the red button, say something, then stop: it plays back in the voice you picked."
+    : "Nothing yet. Finished songs show up here, ready to play and download."));
+  place(box, want);
+  for (const id of uploads.keys()) drawUpload(id);
+}
+function drawGpus() {
+  const busy = state.gpus.filter(g => g.busy).length;
+  $("gpus").replaceChildren(...state.gpus.map(g => { const d = el("span", "dot" + (g.busy ? " busy" : "")); d.title = g.name; return d; }),
+    el("span", "", busy ? `${busy} of ${state.gpus.length} working` : "Idle"));
+}
+
+let offline = false;
+async function refresh() {
+  try {
+    state = await api("/api/state");
+    loaded = true;
+    skew = state.now - Date.now() / 1000;
+    if (offline) { offline = false; toast("Reconnected."); }
+    drawVoices(); drawSongs(); drawGpus();
+  } catch {
+    if (!offline) { offline = true; toast("Lost the connection to Hankify. Retrying…", true); }
+  }
+}
+// one player at a time: starting a version stops the others, so versions can be compared back to back
+document.addEventListener("play", e => {
+  for (const a of document.querySelectorAll("audio")) if (a !== e.target) a.pause();
+  stopPlay();
+}, true);
+drawSettings();
+const studioScript = document.createElement("script");
+studioScript.src = "/studio.js";
+studioScript.onload = () => drawMode();
+document.head.append(studioScript);
+drawMode();
+refresh();
+setInterval(() => { if (!document.hidden) refresh(); }, 1500);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>

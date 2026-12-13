@@ -69,6 +69,8 @@ def free_gpu():
     """Stop any other known GPU-using app so a pipeline stage gets the whole card."""
     if os.name == "nt":   # no pgrep; the Windows install only ever runs one stage at a time anyway
         return
+    if not cfg.FREE_GPU:  # several pipelines share this machine on purpose (web UI: one per GPU)
+        return
     my_pid = os.getpid()
     for pattern in GPU_COMPETING_PATTERNS:
         result = subprocess.run(["pgrep", "-f", pattern], stdout=subprocess.PIPE, text=True)
@@ -98,6 +100,9 @@ def run_stage(label, cmd):
     )
     if result.returncode != 0:
         fail(f"{label} failed:\n{result.stderr}")
+    for line in result.stderr.splitlines():     # the stages' own notes (chunking, precision), not library noise
+        if line.startswith(("rvc_stage:", "uvr_stage:")):
+            print("    " + line, flush=True)
     return result.stdout.strip()
 
 
