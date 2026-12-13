@@ -26,8 +26,17 @@ RVC_DIR = hankify_config.RVC_DIR
 # scales with audio length. On this 4GB card that OOMs at around 5-6
 # minutes of vocals. Converting in chunks, each capped at MAX_CHUNK_SEC
 # (padding included), keeps every pass well under that ceiling regardless of
-# song length.
-MAX_CHUNK_SEC = 270.0
+# song length. 270 s is that 4 GB default; a big card raises it with
+# "rvc_max_chunk_sec" in the config (see hankify_config.py).
+MAX_CHUNK_SEC = hankify_config.RVC_MAX_CHUNK_SEC
+
+# RVC's inner split (its x_max) can be raised the same way. If a pass then
+# runs out of VRAM, it is retried with the inner split shortened by this
+# factor each time, down to MIN_X_MAX_SEC, so a too-ambitious setting costs
+# a retry instead of the song.
+OOM_BACKOFF = 0.75
+MIN_X_MAX_SEC = 30
+HUBERT_SR = 16000   # RVC resamples its input to this; Pipeline's t_* are in these samples
 
 # Where the chunks join (2026-10-23: "I always hear it"): the old
 # equal-length split blended two different conversions over a 4 s band in
@@ -56,6 +65,8 @@ os.environ.setdefault("rmvpe_root", "assets/rmvpe")
 # on this 4GB card, capture alone was enough to OOM a run that otherwise
 # fits comfortably. Disable it.
 os.environ.setdefault("RVC_CUDA_GRAPH", "0")
+# Lets a retry after an out-of-memory pass reuse what the failed one left fragmented.
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 
 def _nonempty_index(path):
@@ -74,22 +85,38 @@ def fail(message):
     sys.exit(1)
 
 
+def _is_oom(status):
+    text = str(status).lower()
+    return "out of memory" in text or "cuda error" in text or "cudnn_status_alloc_failed" in text
+
+
 def convert_one(vc, input_path, index_path, args, label):
-    status, opt = vc.vc_single(
-        sid=0,
-        input_audio_path=input_path,
-        f0_up_key=args.f0_up_key,
-        f0_method=args.f0_method,
-        file_index=index_path,
-        index_rate=args.index_rate,
-        resample_sr=0,
-        rms_mix_rate=args.rms_mix_rate,
-        protect=args.protect,
-        autosave=False,
-    )
-    if opt is None or opt[0] is None or opt[1] is None:
-        fail(f"conversion failed ({label}): {status}")
-    return opt  # (tgt_sr, audio)
+    while True:
+        status, opt = vc.vc_single(
+            sid=0,
+            input_audio_path=input_path,
+            f0_up_key=args.f0_up_key,
+            f0_method=args.f0_method,
+            file_index=index_path,
+            index_rate=args.index_rate,
+            resample_sr=0,
+            rms_mix_rate=args.rms_mix_rate,
+            protect=args.protect,
+            autosave=False,
+        )
+        if opt is not None and opt[0] is not None and opt[1] is not None:
+            return opt  # (tgt_sr, audio)
+        pipe = getattr(vc, "pipeline", None)
+        if not _is_oom(status) or pipe is None or pipe.t_max <= MIN_X_MAX_SEC * HUBERT_SR:
+            fail(f"conversion failed ({label}): {status}")
+        # Out of VRAM: shorten RVC's inner split and try this part again.
+        import torch
+        torch.cuda.empty_cache()
+        pipe.t_max = max(MIN_X_MAX_SEC * HUBERT_SR, int(pipe.t_max * OOM_BACKOFF))
+        pipe.t_center = min(pipe.t_center, int(pipe.t_max * 0.92))
+        pipe.t_query = min(pipe.t_query, pipe.t_center // 4)
+        print(f"rvc_stage: out of VRAM on {label}; retrying with the inner split at "
+              f"{pipe.t_max / HUBERT_SR:.0f}s", file=sys.stderr)
 
 
 def crossfade_concat(audio1, audio2, overlap):
@@ -178,6 +205,24 @@ def main():
     config = Config()
     sys.argv = real_argv
 
+    # Quality / VRAM overrides from the Hankify config (see hankify_config.py); RVC's own picks otherwise.
+    if hankify_config.RVC_FP32 and config.is_half:
+        import torch
+        config.is_half = False
+        config.dtype = torch.float32
+    for name in ("x_pad", "x_query", "x_center", "x_max"):
+        value = getattr(hankify_config, "RVC_" + name.upper())
+        if value is not None:
+            setattr(config, name, int(value))
+    config.x_center = min(config.x_center, config.x_max)
+    config.x_query = min(config.x_query, config.x_center)
+    print(f"rvc_stage: {'fp16' if config.is_half else 'fp32'} on {config.device}, inner split {config.x_max}s "
+          f"(pad {config.x_pad}s), outer chunk {MAX_CHUNK_SEC:.0f}s"
+          + (", lean attention" if hankify_config.RVC_LEAN_ATTENTION else ""), file=sys.stderr)
+
+    if hankify_config.RVC_LEAN_ATTENTION:
+        import rvc_lean_attention
+        rvc_lean_attention.install()
     from infer.vc.modules import VC  # noqa: E402
     from infer.vc.utils import get_index_path_from_model  # noqa: E402
     import soundfile as sf  # noqa: E402

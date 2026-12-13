@@ -86,8 +86,12 @@ def separate_with_audio_separator(input_path, outdir, split_backing_vocals):
     base = os.path.splitext(os.path.basename(input_path))[0]
     sep = Separator(output_dir=outdir, model_file_dir=hankify_config.SEPARATOR_MODELS_DIR,
                     output_format="WAV", log_level=logging.WARNING,
-                    mdxc_params={"segment_size": 256, "overlap": 8, "batch_size": 1,
+                    mdxc_params={"segment_size": 256, "overlap": hankify_config.SEPARATOR_OVERLAP,
+                                 "batch_size": hankify_config.SEPARATOR_BATCH_SIZE,
                                  "override_model_segment_size": False, "pitch_shift": 0})
+
+    print(f"uvr_stage: MDX23C overlap {hankify_config.SEPARATOR_OVERLAP}, "
+          f"batch {hankify_config.SEPARATOR_BATCH_SIZE}", file=sys.stderr)
 
     def run(model, source, names):
         sep.load_model(model_filename=model)

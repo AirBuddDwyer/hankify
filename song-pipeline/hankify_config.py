@@ -80,11 +80,53 @@ INTERMEDIATES_DIR = get("intermediates_dir", os.path.join(OUTPUT_DIR, "intermedi
 # Optional still image used for MP4s when none is chosen in the GUI.
 FALLBACK_IMAGE = get("fallback_image")
 
+
+
+def _num(name, default=None, cast=float):
+    value = get(name, default)
+    if value is None or value == "":
+        return None
+    try:
+        return cast(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _flag(name, default):
+    value = get(name, default)
+    if isinstance(value, str):
+        return value.strip().lower() not in ("", "0", "false", "no", "off")
+    return bool(value)
+
+
+# --- Quality / VRAM tuning (the defaults are the conservative ones that fit a 4 GB card) -------------
+# rvc_stage.py's outer split: the longest stretch of vocal handed to RVC (and so to RMVPE) in one go.
+RVC_MAX_CHUNK_SEC = _num("rvc_max_chunk_sec", 270.0)
+# RVC's own inner split (seconds): audio longer than x_max is cut about every x_center seconds, at the
+# quietest point within +-x_query, each piece padded by x_pad. None = RVC's pick for the card.
+RVC_X_MAX = _num("rvc_x_max", None, int)
+RVC_X_CENTER = _num("rvc_x_center", None, int)
+RVC_X_QUERY = _num("rvc_x_query", None, int)
+RVC_X_PAD = _num("rvc_x_pad", None, int)
+# Run HuBERT / RMVPE / the voice model in full precision instead of RVC's default fp16.
+RVC_FP32 = _flag("rvc_fp32", False)
+# Use rvc_lean_attention.py's memory-lean (same-result) attention in the voice model, so a much longer
+# stretch fits in one pass.
+RVC_LEAN_ATTENTION = _flag("rvc_lean_attention", False)
+# MDX23C separation: windows overlapped per second of audio (more = cleaner stems, slower) and batch size.
+SEPARATOR_OVERLAP = _num("separator_overlap", 8, int)
+SEPARATOR_BATCH_SIZE = _num("separator_batch_size", 1, int)
+# pipeline.py stops other UVR/RVC processes before each stage so a stage gets the whole card. Turn off
+# when several pipelines share the machine on purpose (one per GPU, as the web UI does).
+FREE_GPU = _flag("free_gpu", True)
+
 PIPELINE_SCRIPT = os.path.join(PIPELINE_DIR, "pipeline.py")
 HANKIFY_APP = os.path.join(REPO_DIR, "hankify", "app.py")
 
 _SHOWN = ["rvc_dir", "rvc_python", "rvc_weights_dir", "rvc_indices_dir", "uvr_dir", "uvr_python",
-          "separator", "separator_models_dir", "output_dir", "runs_dir", "intermediates_dir", "fallback_image"]
+          "separator", "separator_models_dir", "output_dir", "runs_dir", "intermediates_dir", "fallback_image",
+          "rvc_max_chunk_sec", "rvc_x_max", "rvc_x_center", "rvc_x_query", "rvc_x_pad", "rvc_fp32", "rvc_lean_attention",
+          "separator_overlap", "separator_batch_size", "free_gpu"]
 
 
 def resolved():
@@ -97,8 +139,9 @@ if __name__ == "__main__":
     if cmd == ["show"]:
         print("config file:", CONFIG_FILE, "(found)" if _FILE else "(missing or empty)")
         for k, v in resolved().items():
-            print(f"{k:18} {v}")
+            print(f"{k:22} {v}")
     elif cmd == ["get"] and len(sys.argv) == 3 and sys.argv[2] in _SHOWN:
-        print(resolved()[sys.argv[2]] or "")
+        value = resolved()[sys.argv[2]]
+        print("" if value is None else value)
     else:
         sys.exit("usage: hankify_config.py show | get <" + "|".join(_SHOWN) + ">")
